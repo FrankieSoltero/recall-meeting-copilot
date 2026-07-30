@@ -26,6 +26,7 @@
  */
 
 import { formatDuration, speakerName } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type {
   MeetingState,
   ParticipantActivity,
@@ -131,16 +132,16 @@ export function TalkTimeMeter({
   return (
     <section
       aria-label="Talk time"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Talk time
       </h2>
 
       {ordered.length === 0 ? (
         <p
           data-testid="talk-time-empty"
-          className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
+          className="px-4 py-6 text-center text-sm text-ink-2"
         >
           No participants yet&hellip;
         </p>
@@ -154,25 +155,41 @@ export function TalkTimeMeter({
               data-percent={share.percent}
             >
               <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="truncate font-medium text-zinc-700 dark:text-zinc-200">
-                  {speakerName(share.participant)}
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      backgroundColor: speakerColorVar(share.participant.id),
+                    }}
+                    className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                  />
+                  <span className="truncate font-medium text-ink">
+                    {speakerName(share.participant)}
+                  </span>
                 </span>
-                <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
+                {/* Mono so the percentages align down the column as a ruler. */}
+                <span className="shrink-0 font-mono text-[11px] text-ink-2">
                   {share.percent}% &middot; {formatDuration(share.seconds)}
                 </span>
               </div>
 
+              {/* A thin instrument bar: a `--color-grid` track, a fill in the
+                  speaker's own colour. Height is 3px so a rail of meters reads
+                  as one chart rather than a stack of buttons. */}
               <div
                 role="meter"
                 aria-label={`${speakerName(share.participant)} talk time share`}
                 aria-valuenow={share.percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="mt-1 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+                className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-grid"
               >
                 <div
-                  className="h-full rounded-full bg-sky-500 dark:bg-sky-400"
-                  style={{ width: `${share.percent}%` }}
+                  style={{
+                    width: `${share.percent}%`,
+                    backgroundColor: speakerColorVar(share.participant.id),
+                  }}
+                  className="h-full rounded-full"
                 />
               </div>
             </li>

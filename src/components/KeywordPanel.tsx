@@ -91,9 +91,9 @@ export function KeywordPanel({
   return (
     <section
       aria-label="Keyword flags"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Keyword flags
       </h2>
 
@@ -102,7 +102,16 @@ export function KeywordPanel({
           {keywords.map((keyword, index) => (
             <li
               key={`${keyword}-${index}`}
-              className="flex items-center gap-1 rounded-full bg-amber-50 py-0.5 pr-1 pl-2.5 text-xs text-amber-900 ring-1 ring-amber-300 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-700"
+              // Flag-coloured because a keyword tag IS the flag, stated once:
+              // the same token marks the hits below and in the timeline.
+              style={{
+                color: "var(--color-flag)",
+                borderColor:
+                  "color-mix(in oklab, var(--color-flag) 40%, transparent)",
+                backgroundColor:
+                  "color-mix(in oklab, var(--color-flag) 8%, transparent)",
+              }}
+              className="flex items-center gap-1 rounded-[4px] border py-0.5 pr-1 pl-2 font-mono text-[11px]"
             >
               <span>{keyword}</span>
               <button
@@ -110,7 +119,7 @@ export function KeywordPanel({
                 data-testid={`keyword-remove-${keyword}`}
                 aria-label={`Remove keyword ${keyword}`}
                 onClick={() => handleRemove(index)}
-                className="flex h-4 w-4 items-center justify-center rounded-full leading-none text-amber-700 transition-colors hover:bg-amber-200 hover:text-amber-950 dark:text-amber-300 dark:hover:bg-amber-800 dark:hover:text-amber-50"
+                className="flex h-4 w-4 items-center justify-center rounded-[3px] leading-none opacity-70 transition-opacity hover:opacity-100"
               >
                 <span aria-hidden="true">&times;</span>
               </button>
@@ -130,11 +139,11 @@ export function KeywordPanel({
             autoComplete="off"
             placeholder="Add a keyword&hellip;"
             onChange={(event) => setDraft(event.target.value)}
-            className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-xs text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-500 dark:border-zinc-700 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+            className="min-w-0 flex-1 rounded-[5px] border border-edge bg-transparent px-2 py-1 font-mono text-[11px] text-ink outline-none placeholder:text-ink-2/70 focus:border-ink-2"
           />
           <button
             type="submit"
-            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="shrink-0 rounded-[5px] border border-edge px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-ink-2"
           >
             Add
           </button>
@@ -143,7 +152,7 @@ export function KeywordPanel({
         {hits.length === 0 ? (
           <p
             data-testid="keyword-empty"
-            className="py-3 text-center text-sm text-zinc-500 dark:text-zinc-400"
+            className="py-3 text-center text-sm text-ink-2"
           >
             No keyword hits yet&hellip;
           </p>
@@ -154,15 +163,18 @@ export function KeywordPanel({
                 key={`${hit.utterance.id}-${hit.keyword}`}
                 data-testid="keyword-hit"
               >
-                <div className="flex items-baseline gap-2 text-xs">
-                  <span className="rounded-sm bg-amber-100 px-1.5 font-medium text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                  <span
+                    style={{ color: "var(--color-flag)" }}
+                    className="font-mono text-[10px] tracking-[0.08em] uppercase"
+                  >
                     {hit.keyword}
                   </span>
-                  <span className="font-medium text-zinc-700 dark:text-zinc-200">
+                  <span className="font-medium text-ink">
                     {speakerName(hit.utterance.participant)}
                   </span>
                 </div>
-                <p className="text-sm break-words text-zinc-800 dark:text-zinc-200">
+                <p className="text-sm break-words text-ink-2">
                   {hit.utterance.text}
                 </p>
               </li>

@@ -24,6 +24,7 @@ import {
   formatTimestamp,
   speakerName,
 } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { MeetingState, Utterance } from "../lib/meeting/types";
 import type { Participant } from "../lib/recall/events";
 
@@ -351,17 +352,17 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
   return (
     <section
       aria-label="Post-call"
-      className="flex h-full min-h-0 flex-col overflow-y-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="flex h-full min-h-0 flex-col overflow-y-auto rounded-[7px] border border-edge bg-panel"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <div className="flex items-center justify-between gap-2 border-b border-edge px-4 py-2">
+        <h2 className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
           Post-call
         </h2>
         {shouldFetch ? (
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="rounded-[5px] border border-edge px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-ink-2"
           >
             Refresh media
           </button>
@@ -373,7 +374,7 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
         {isReplay ? (
           <p
             data-testid="replay-note"
-            className="rounded-md border border-zinc-200 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-300"
+            className="rounded-[5px] border border-edge px-3 py-2 text-xs text-ink-2"
           >
             This is a replay session — no media. Stats and transcript below come
             from the replayed events.
@@ -384,37 +385,35 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
             controls
             preload="metadata"
             src={media.videoUrl}
-            className="w-full rounded-md bg-black"
+            className="w-full rounded-[5px] bg-black"
           />
         ) : (
           <div
             data-testid="media-processing"
-            className="rounded-md border border-zinc-200 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-300"
+            className="rounded-[5px] border border-edge px-3 py-2 text-xs text-ink-2"
           >
             <p>Recording is still processing&hellip;</p>
             {exhausted ? (
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-xs text-ink-2">
                 Stopped checking automatically after {MAX_POLL_ATTEMPTS}{" "}
                 attempts. Use &ldquo;Refresh media&rdquo; to check again.
               </p>
             ) : null}
             {error === null ? null : (
-              <p className="mt-1 text-xs text-red-700 dark:text-red-300">
-                {error}
-              </p>
+              <p className="mt-1 text-xs text-flag">{error}</p>
             )}
           </div>
         )}
 
         {/* Per-speaker stats */}
         <div>
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+          <h3 className="mb-2 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
             Speaker stats
           </h3>
           {stats.length === 0 ? (
             <p
               data-testid="stats-empty"
-              className="text-sm text-zinc-500 dark:text-zinc-400"
+              className="text-sm text-ink-2"
             >
               Nobody spoke in this session.
             </p>
@@ -429,10 +428,19 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
                   data-talk-seconds={stat.talkSeconds}
                   className="flex items-baseline justify-between gap-2 text-sm"
                 >
-                  <span className="truncate font-medium text-zinc-800 dark:text-zinc-100">
-                    {speakerName(stat.participant)}
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        backgroundColor: speakerColorVar(stat.participant.id),
+                      }}
+                      className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                    />
+                    <span className="truncate font-medium text-ink">
+                      {speakerName(stat.participant)}
+                    </span>
                   </span>
-                  <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="shrink-0 font-mono text-[11px] text-ink-2">
                     {stat.utteranceCount}{" "}
                     {stat.utteranceCount === 1 ? "utterance" : "utterances"}{" "}
                     &middot; {formatDuration(stat.talkSeconds)}
@@ -445,13 +453,13 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
 
         {/* Full transcript */}
         <div>
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+          <h3 className="mb-2 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
             Full transcript
           </h3>
           {transcript.length === 0 ? (
             <p
               data-testid="transcript-empty"
-              className="text-sm text-zinc-500 dark:text-zinc-400"
+              className="text-sm text-ink-2"
             >
               No transcript for this session.
             </p>
@@ -464,11 +472,11 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
                   data-speaker={group.speaker}
                 >
                   <div className="flex items-baseline gap-2 text-xs">
-                    <span className="font-medium text-zinc-700 dark:text-zinc-200">
+                    <span className="font-medium text-ink">
                       {group.speaker}
                     </span>
                     {group.start === null ? null : (
-                      <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                      <span className="font-mono text-[11px] text-ink-2">
                         {/* A transcript timecode is a MOMENT, so it floors —
                             the same block must read identically here and in the
                             live panes. The speaker stats above are measured
@@ -479,9 +487,7 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
                       </span>
                     )}
                   </div>
-                  <p className="text-sm break-words text-zinc-800 dark:text-zinc-200">
-                    {group.text}
-                  </p>
+                  <p className="text-sm break-words text-ink">{group.text}</p>
                 </li>
               ))}
             </ol>

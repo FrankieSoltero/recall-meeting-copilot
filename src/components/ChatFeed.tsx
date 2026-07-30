@@ -9,6 +9,7 @@
  */
 
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { ChatMessage } from "../lib/meeting/types";
 
 export type ChatFeedProps = {
@@ -20,16 +21,16 @@ export function ChatFeed({ chat }: ChatFeedProps) {
   return (
     <section
       aria-label="Chat"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Chat
       </h2>
 
       {chat.length === 0 ? (
         <p
           data-testid="chat-empty"
-          className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
+          className="px-4 py-6 text-center text-sm text-ink-2"
         >
           No chat messages yet&hellip;
         </p>
@@ -43,14 +44,21 @@ export function ChatFeed({ chat }: ChatFeedProps) {
               data-testid="chat-row"
             >
               <div className="flex items-baseline gap-2 text-xs">
-                <span className="font-medium text-zinc-700 dark:text-zinc-200">
+                <span
+                  aria-hidden="true"
+                  style={{
+                    backgroundColor: speakerColorVar(message.participant.id),
+                  }}
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                />
+                <span className="font-medium text-ink">
                   {speakerName(message.participant)}
                 </span>
-                <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-[11px] text-ink-2">
                   {formatTimestamp(message.relativeTs)}
                 </span>
               </div>
-              <p className="text-sm break-words text-zinc-800 dark:text-zinc-200">
+              <p className="text-sm break-words text-ink-2">
                 {message.message}
               </p>
             </li>

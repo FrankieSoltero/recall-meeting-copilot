@@ -6,35 +6,107 @@
  * A client component by necessity: the whole page is driven by an `EventSource`
  * subscription, which only exists in the browser. Next.js 15+ passes `params` as
  * a Promise, so it is unwrapped with `use()` rather than destructured directly.
+ *
+ * Live and post-call are two different readings of the same session, so they get
+ * two different primary columns:
+ *
+ *  - LIVE      — `MeetingTimeline`, one shared time axis carrying speech, chat
+ *                and joins/leaves. The three single-stream panes it replaces
+ *                (transcript / participants / chat) made the reader correlate
+ *                separately-scrolling lists by eye to answer "what happened at
+ *                the same moment?".
+ *  - POST-CALL — `PostCallPanel`: the recording, the stats and the full
+ *                transcript, which is what a finished meeting is read for.
+ *
+ * The side rail holds the analytics that stay useful in both readings.
  */
 
 import { use, useState } from "react";
 
 import { ChatFeed } from "../../../components/ChatFeed";
 import { KeywordPanel } from "../../../components/KeywordPanel";
+import { MeetingTimeline } from "../../../components/MeetingTimeline";
 import { ParticipantTimeline } from "../../../components/ParticipantTimeline";
 import { PostCallPanel } from "../../../components/PostCallPanel";
 import { StatusTimeline } from "../../../components/StatusTimeline";
 import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
-import { TranscriptPane } from "../../../components/TranscriptPane";
 import { DEFAULT_KEYWORDS } from "../../../lib/insights/keywords";
+import {
+  meetingPhase,
+  meetingPhaseLabel,
+  type MeetingPhase,
+} from "../../../lib/meeting/phase";
+import type { MeetingState } from "../../../lib/meeting/types";
 import { useMeeting } from "../../../lib/meeting/use-meeting";
 
+/**
+ * Colour per phase. Only `recording` and `failed` earn a semantic colour — the
+ * rest are neutral, so a coloured pill in the header always means something.
+ */
+const PHASE_COLOR: Record<MeetingPhase, string> = {
+  connecting: "var(--color-ink-2)",
+  waiting: "var(--color-ink-2)",
+  recording: "var(--color-live)",
+  ended: "var(--color-ink-2)",
+  failed: "var(--color-flag)",
+};
+
+/**
+ * What the MEETING is doing, derived from the bot's statuses.
+ *
+ * Deliberately not the SSE connection state: this pill used to read "Live"
+ * whenever the socket was open, which meant a meeting that had ended an hour ago
+ * still claimed to be live. See `src/lib/meeting/phase.ts`.
+ */
+function PhasePill({ statuses }: { statuses: MeetingState["statuses"] }) {
+  const phase = meetingPhase(statuses);
+  const color = PHASE_COLOR[phase];
+
+  return (
+    <span
+      data-testid="meeting-phase"
+      data-phase={phase}
+      style={{ color }}
+      className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+    >
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: color }}
+        className={`h-1.5 w-1.5 rounded-full ${
+          // The pulse is the one place motion carries meaning — and it is
+          // redundant with the label, so `prefers-reduced-motion` can stop it.
+          phase === "recording" ? "animate-pulse" : ""
+        }`}
+      />
+      {meetingPhaseLabel(statuses)}
+    </span>
+  );
+}
+
+/**
+ * Health of the event stream — a different question from the meeting's phase,
+ * and a quieter one: it matters only when the answer is "no". Rendered small and
+ * grey next to the pill rather than merged into it.
+ */
 function ConnectionIndicator({ connected }: { connected: boolean }) {
   return (
     <span
       data-testid="connection-indicator"
-      className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400"
+      data-connected={connected ? "true" : "false"}
+      aria-live="polite"
+      className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 lowercase"
     >
-      <span
-        aria-hidden="true"
-        className={`h-2 w-2 rounded-full ${
-          connected
-            ? "bg-emerald-500"
-            : "bg-zinc-400 dark:bg-zinc-600"
-        }`}
-      />
-      {connected ? "Live" : "Disconnected"}
+      {connected ? (
+        <span className="sr-only">Event stream connected</span>
+      ) : (
+        <>
+          <span
+            aria-hidden="true"
+            className="h-1 w-1 rounded-full bg-ink-2"
+          />
+          reconnecting&hellip;
+        </>
+      )}
     </span>
   );
 }
@@ -48,44 +120,40 @@ export default function Page({
   const { state, connected } = useMeeting(botId);
 
   // The keyword list lives here rather than inside `KeywordPanel` because the
-  // transcript highlights read the same array: one owner keeps the panel's hits
-  // and the transcript's highlights from ever disagreeing. Session-scoped by
+  // timeline highlights read the same array: one owner keeps the panel's hits
+  // and the timeline's highlights from ever disagreeing. Session-scoped by
   // design — nothing is persisted, so every visit starts from the defaults.
   const [keywords, setKeywords] = useState<string[]>(DEFAULT_KEYWORDS);
 
   return (
     <main className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-ink">
           Meeting
-          <span className="ml-2 font-mono text-xs font-normal text-zinc-500 dark:text-zinc-400">
+          {/* Bot ids are long and unbreakable; truncating keeps the header on
+              one line instead of letting the page scroll sideways. */}
+          <span className="truncate font-mono text-[11px] font-normal text-ink-2">
             {botId}
           </span>
         </h1>
-        <ConnectionIndicator connected={connected} />
+
+        <div className="flex shrink-0 items-center gap-3">
+          <PhasePill statuses={state.statuses} />
+          <ConnectionIndicator connected={connected} />
+        </div>
       </div>
 
       {/*
-        Transcript is the primary stream and keeps the tall column; the passive
-        panes stack alongside it on wide screens and fall under it on narrow
-        ones, where a side rail would squeeze the transcript unreadably.
+        The timeline is the primary stream and keeps the tall column; the
+        passive panes stack alongside it on wide screens and fall under it on
+        narrow ones, where a side rail would squeeze the axis unreadably.
       */}
-      <div className="grid gap-4 lg:h-[70vh] lg:grid-cols-3">
-        {/*
-          The main column flips from live to post-call once a terminal bot
-          status arrives: the live transcript's job is done, and the recording +
-          full transcript take its place. The side rail keeps working either
-          way, so the session's analytics survive the flip.
-        */}
+      <div className="grid gap-4 lg:h-[74vh] lg:grid-cols-3">
         <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-full">
           {state.ended ? (
             <PostCallPanel state={state} botId={botId} />
           ) : (
-            <TranscriptPane
-              utterances={state.utterances}
-              partial={state.partial}
-              keywords={keywords}
-            />
+            <MeetingTimeline state={state} keywords={keywords} />
           )}
         </div>
 
@@ -106,8 +174,20 @@ export default function Page({
             participants={state.participants}
             utterances={state.utterances}
           />
-          <ParticipantTimeline participants={state.participants} />
-          <ChatFeed chat={state.chat} />
+
+          {/*
+            Presence and chat are ON the axis while the meeting runs, so
+            repeating them in the rail would be duplication. Once the call is
+            over the axis is gone — the post-call column is the recording and
+            the full transcript — and these become the only place that history
+            is still readable.
+          */}
+          {state.ended ? (
+            <>
+              <ParticipantTimeline participants={state.participants} />
+              <ChatFeed chat={state.chat} />
+            </>
+          ) : null}
         </div>
       </div>
     </main>

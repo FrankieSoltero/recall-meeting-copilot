@@ -68,11 +68,32 @@ function severityFor(code: string): "error" | "warning" | undefined {
   return Object.hasOwn(BANNER_SEVERITY, code) ? BANNER_SEVERITY[code] : undefined;
 }
 
-const SEVERITY_STYLES: Record<"error" | "warning", string> = {
-  error:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100",
-  warning:
-    "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100",
+/**
+ * Banner styling per severity, in design tokens.
+ *
+ * The palette has ONE alarm colour (`--color-flag`) on purpose, so severity is
+ * encoded by how loudly the banner uses it rather than by inventing a second
+ * hue: an error is filled and flag-coloured throughout, a warning only wears a
+ * flag-coloured edge with neutral text. Both stay legible in either theme
+ * because every value resolves through a token.
+ */
+const SEVERITY_STYLES: Record<
+  "error" | "warning",
+  { className: string; style: React.CSSProperties }
+> = {
+  error: {
+    className: "border-flag text-flag",
+    style: {
+      backgroundColor: "color-mix(in oklab, var(--color-flag) 10%, transparent)",
+    },
+  },
+  warning: {
+    className: "text-ink",
+    style: {
+      borderColor: "color-mix(in oklab, var(--color-flag) 45%, transparent)",
+      backgroundColor: "color-mix(in oklab, var(--color-flag) 4%, transparent)",
+    },
+  },
 };
 
 export type StatusTimelineProps = {
@@ -121,23 +142,23 @@ function bannersFor(statuses: StatusEntry[]): StatusEntry[] {
 function StatusBanner({ entry }: { entry: StatusEntry }) {
   const severity = severityFor(entry.code) ?? "warning";
   const hint = hintFor(entry.code);
+  const tone = SEVERITY_STYLES[severity];
 
   return (
     <div
       role="alert"
       data-testid={`status-banner-${entry.code}`}
       data-severity={severity}
-      className={`rounded-md border px-3 py-2 text-sm ${SEVERITY_STYLES[severity]}`}
+      style={tone.style}
+      className={`rounded-[5px] border px-3 py-2 text-xs ${tone.className}`}
     >
-      <p className="font-semibold">
-        <span className="font-mono text-xs">{entry.code}</span>
+      <p className="font-mono text-[11px] font-medium">
+        {entry.code}
         {entry.subCode === null ? null : (
-          <span className="ml-1.5 font-mono text-xs opacity-80">
-            {entry.subCode}
-          </span>
+          <span className="ml-1.5 opacity-70">{entry.subCode}</span>
         )}
       </p>
-      {hint === undefined ? null : <p>{hint}</p>}
+      {hint === undefined ? null : <p className="mt-0.5">{hint}</p>}
     </div>
   );
 }
@@ -148,9 +169,9 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
   return (
     <section
       aria-label="Bot status"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Bot status
       </h2>
 
@@ -162,7 +183,7 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
         {statuses.length === 0 ? (
           <p
             data-testid="status-empty"
-            className="py-3 text-center text-sm text-zinc-500 dark:text-zinc-400"
+            className="py-3 text-center text-sm text-ink-2"
           >
             No status updates yet&hellip;
           </p>
@@ -178,21 +199,21 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
                 data-code={entry.code}
                 className="flex flex-wrap items-baseline gap-x-2 text-xs"
               >
-                <span className="font-mono font-medium text-zinc-700 dark:text-zinc-200">
+                <span className="font-mono text-[11px] font-medium text-ink">
                   {entry.code}
                 </span>
                 {entry.subCode === null ? null : (
-                  <span className="font-mono text-zinc-500 dark:text-zinc-400">
+                  <span className="font-mono text-[11px] text-ink-2">
                     {entry.subCode}
                   </span>
                 )}
                 <time
                   dateTime={entry.updatedAt}
-                  className="ml-auto shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400"
+                  className="ml-auto shrink-0 font-mono text-[11px] text-ink-2"
                 >
                   {formatClockTime(entry.updatedAt)}
                 </time>
-                <span className="basis-full text-zinc-600 dark:text-zinc-300">
+                <span className="basis-full text-ink-2">
                   {hintFor(entry.code) ?? ""}
                 </span>
               </li>

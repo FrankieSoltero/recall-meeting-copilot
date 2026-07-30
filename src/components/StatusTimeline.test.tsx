@@ -52,7 +52,12 @@ describe("StatusTimeline", () => {
     }
   });
 
-  it("shows a red fatal banner with code, sub-code and hint", () => {
+  // Severity is asserted through `data-severity` plus the design token the
+  // banner paints with — never a raw Tailwind colour name. The palette moved
+  // from `red`/`amber` to the semantic `--color-flag` token in the Signal
+  // restyle, and a test pinned to a hue fails on a rebrand that changed nothing
+  // it actually cares about.
+  it("shows a flagged fatal banner with code, sub-code and hint", () => {
     render(
       <StatusTimeline
         statuses={[
@@ -65,13 +70,13 @@ describe("StatusTimeline", () => {
     const banner = screen.getByTestId("status-banner-fatal");
 
     expect(banner.getAttribute("data-severity")).toBe("error");
-    expect(banner.className).toContain("red");
+    expect(banner.className).toContain("flag");
     expect(banner.textContent).toContain("fatal");
     expect(banner.textContent).toContain("meeting_not_found");
     expect(banner.textContent).toContain("Bot failed — see sub-code");
   });
 
-  it("shows an amber waiting-room banner only while the bot is still waiting", () => {
+  it("shows a warning waiting-room banner only while the bot is still waiting", () => {
     const { rerender } = render(
       <StatusTimeline
         statuses={[
@@ -84,7 +89,10 @@ describe("StatusTimeline", () => {
     const banner = screen.getByTestId("status-banner-in_waiting_room");
 
     expect(banner.getAttribute("data-severity")).toBe("warning");
-    expect(banner.className).toContain("amber");
+    // A warning wears the flag colour only on its edge; the error banner above
+    // is the one that goes flag-coloured throughout.
+    expect(banner.className).not.toContain("text-flag");
+    expect(banner.getAttribute("style") ?? "").toContain("--color-flag");
     expect(banner.textContent).toContain(
       "Bot is waiting to be admitted — let it in",
     );
@@ -103,7 +111,7 @@ describe("StatusTimeline", () => {
     expect(screen.queryByTestId("status-banner-in_waiting_room")).toBeNull();
   });
 
-  it("shows a red permission-denied banner that survives later statuses", () => {
+  it("shows a flagged permission-denied banner that survives later statuses", () => {
     render(
       <StatusTimeline
         statuses={[
@@ -117,7 +125,7 @@ describe("StatusTimeline", () => {
     const banner = screen.getByTestId("status-banner-recording_permission_denied");
 
     expect(banner.getAttribute("data-severity")).toBe("error");
-    expect(banner.className).toContain("red");
+    expect(banner.className).toContain("flag");
     expect(banner.textContent).toContain("Host denied recording permission");
   });
 });

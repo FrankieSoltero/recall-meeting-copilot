@@ -43,13 +43,14 @@
   --live: #0e8f7e;
 
   /*
-    Legacy contract, still consumed by `body` below and by components that have
-    not been migrated to the Signal tokens yet. Held at their pre-Signal values
-    on purpose: this step adds the palette without restyling anything. The step
-    that migrates the components repoints these at `var(--bg)` / `var(--ink)`.
+    Legacy contract, kept as an alias rather than deleted: `bg-background` /
+    `text-foreground` are Tailwind-scaffold names that third-party snippets and
+    muscle memory still reach for. Now that every surface is on the Signal
+    tokens they forward to the Signal ground, so a component using either
+    spelling paints the same colour.
   */
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--bg);
+  --foreground: var(--ink);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,8 +73,8 @@
     --live: #3fbfa8;
 
     /* Legacy contract — see the note on `:root`. */
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: var(--bg);
+    --foreground: var(--ink);
   }
 }
 
@@ -129,6 +130,47 @@
   the two loaded font families dead weight on every page load.
 */
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/*
+  Numbers are read as a column in this UI (timecodes down the timeline axis,
+  percentages down the talk-time meter), so every mono run gets tabular figures:
+  proportional digits make a `1` narrower than a `0` and the column stops
+  aligning. Applied to the font family rather than per-component so a new mono
+  number cannot forget it.
+*/
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+  One focus ring for the whole app, defined once. `:focus-visible` (not
+  `:focus`) so it appears for keyboard and assistive-tech users without ringing
+  every mouse click; the offset keeps it legible against a panel edge, and the
+  colour is a token so it survives a rebrand and both themes.
+*/
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/*
+  Motion is decoration here — the pulsing "live partial" node is the only
+  animation, and its meaning is already carried by shape, position and the
+  italic text. Users who ask for reduced motion get the same information with
+  none of the movement. `0.01ms` rather than `none` so animation/transition end
+  events still fire and nothing waits forever on a callback.
+*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

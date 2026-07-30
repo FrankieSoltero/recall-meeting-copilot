@@ -11,8 +11,12 @@
 
 import { matchKeywords } from "../lib/insights/keywords";
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { MeetingState, Utterance } from "../lib/meeting/types";
 import type { Participant } from "../lib/recall/events";
+
+/** A faint wash used to lift a flagged utterance off the surface. */
+const FLAG_WASH = "color-mix(in oklab, var(--color-flag) 10%, transparent)";
 
 export type TranscriptPaneProps = {
   /** Finalized utterances, oldest first. */
@@ -32,11 +36,16 @@ function SpeakerLine({
 }) {
   return (
     <div className="flex items-baseline gap-2 text-xs">
-      <span className="font-medium text-zinc-700 dark:text-zinc-200">
-        {speakerName(participant)}
-      </span>
+      {/* Identity is carried by the speaker's own token, never a literal hue,
+          so the same person is the same colour in every pane. */}
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: speakerColorVar(participant.id) }}
+        className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+      />
+      <span className="font-medium text-ink">{speakerName(participant)}</span>
       {timestamp === undefined ? null : (
-        <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+        <span className="font-mono text-[11px] text-ink-2">
           {formatTimestamp(timestamp)}
         </span>
       )}
@@ -54,16 +63,16 @@ export function TranscriptPane({
   return (
     <section
       aria-label="Live transcript"
-      className="flex h-full min-h-0 flex-col rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="flex h-full min-h-0 flex-col rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Transcript
       </h2>
 
       {isEmpty ? (
         <p
           data-testid="transcript-empty"
-          className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400"
+          className="px-4 py-8 text-center text-sm text-ink-2"
         >
           Waiting for the meeting to start&hellip;
         </p>
@@ -82,19 +91,25 @@ export function TranscriptPane({
               key={utterance.id}
               data-utterance-id={utterance.id}
               data-testid={highlighted ? "utterance-highlight" : "utterance"}
-              className={`mb-2 rounded-md px-2 py-1.5 ${
+              // A flag is semantic, so it is the ONE thing allowed to use the
+              // flag token: a wash plus a left rule, no ring, no second hue.
+              style={
                 highlighted
-                  ? "bg-amber-50 ring-1 ring-amber-300 dark:bg-amber-950/40 dark:ring-amber-700"
-                  : ""
+                  ? {
+                      backgroundColor: FLAG_WASH,
+                      borderColor: "var(--color-flag)",
+                    }
+                  : undefined
+              }
+              className={`mb-2 rounded-[5px] px-2 py-1.5 ${
+                highlighted ? "border-l-2" : ""
               }`}
             >
               <SpeakerLine
                 participant={utterance.participant}
                 timestamp={utterance.start}
               />
-              <p className="text-sm text-zinc-800 dark:text-zinc-200">
-                {utterance.text}
-              </p>
+              <p className="text-sm break-words text-ink">{utterance.text}</p>
             </li>
           );
         })}
@@ -104,12 +119,10 @@ export function TranscriptPane({
           // never read as something that was actually said.
           <li
             data-testid="partial-utterance"
-            className="mb-2 rounded-md px-2 py-1.5 italic opacity-60"
+            className="mb-2 rounded-[5px] px-2 py-1.5 italic opacity-60"
           >
             <SpeakerLine participant={partial.participant} />
-            <p className="text-sm text-zinc-800 dark:text-zinc-200">
-              {partial.text}
-            </p>
+            <p className="text-sm break-words text-ink">{partial.text}</p>
           </li>
         )}
       </ol>

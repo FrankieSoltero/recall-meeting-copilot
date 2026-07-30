@@ -16,7 +16,7 @@
 
 import { useMemo } from "react";
 
-import { matchKeywords } from "../lib/insights/keywords";
+import { buildKeywordPattern, matchKeywords } from "../lib/insights/keywords";
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
 import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type {
@@ -124,32 +124,23 @@ function buildEntries(state: MeetingState): TimelineEntry[] {
 /* Inline keyword marking                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** Characters that carry meaning inside a RegExp and must be neutralised. */
-const REGEX_METACHARACTERS = /[.*+?^${}()|[\]\\]/g;
-
-function escapeForRegExp(value: string): string {
-  return value.replace(REGEX_METACHARACTERS, "\\$&");
-}
-
 /**
  * Builds the matcher that locates the already-matched keywords *inside* the
  * text so they can be marked in place.
  *
  * `matchKeywords` answers "which keywords are present"; rendering additionally
- * needs "where", which means a second, global pass. The boundary lookarounds
- * mirror `src/lib/insights/keywords.ts` deliberately — a laxer pattern here
- * would mark a substring the flag itself did not match on. Longest alternative
- * first, so `"action item"` wins over a hypothetical `"action"`.
+ * needs "where", which means a second, global pass over the same rule — so the
+ * pattern comes from `keywords.ts` rather than being restated here. A laxer
+ * local copy would mark a substring the flag itself did not match on.
+ *
+ * The only thing this adds is ORDER: longest alternative first, so
+ * `"action item"` wins over a hypothetical `"action"`.
  */
 function buildMarker(matched: string[]): RegExp | null {
-  if (matched.length === 0) return null;
-
-  const alternatives = [...matched]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeForRegExp)
-    .join("|");
-
-  return new RegExp(`(?<!\\w)(?:${alternatives})(?!\\w)`, "gi");
+  return buildKeywordPattern(
+    [...matched].sort((a, b) => b.length - a.length),
+    "gi",
+  );
 }
 
 type Segment = { text: string; marked: boolean };
@@ -429,9 +420,9 @@ export function MeetingTimeline({ state, keywords }: MeetingTimelineProps) {
   return (
     <section
       aria-label="Meeting timeline"
-      className="flex h-full min-h-0 flex-col rounded-lg border border-grid bg-panel"
+      className="flex h-full min-h-0 flex-col rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-grid px-4 py-3 text-sm font-semibold text-ink">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Timeline
       </h2>
 

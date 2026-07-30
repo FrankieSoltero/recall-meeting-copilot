@@ -26,7 +26,14 @@ function escapeForRegExp(value: string): string {
 }
 
 /**
- * Builds a whole-word/phrase matcher for one literal keyword.
+ * Builds a whole-word/phrase matcher for one or more literal keywords.
+ *
+ * THE single definition of "what counts as a keyword match". Exported because
+ * matching and *marking* are two passes over the same rule: `matchKeywords`
+ * answers "which keywords are present", while the timeline additionally needs
+ * "where" (a global pass, to wrap the hits in `<mark>`). When the rule lived in
+ * two places the marker could highlight a substring the flag itself had not
+ * matched on; there is now one pattern and one place to change it.
  *
  * `\b` is unusable here because it is defined relative to BOTH sides of a
  * position, so a keyword that begins or ends with a non-word character (e.g.
@@ -35,9 +42,27 @@ function escapeForRegExp(value: string): string {
  * applied unconditionally on both sides regardless of the keyword's own edge
  * characters: `"q4 (budget)"` matches in `"our q4 (budget) plan"` but not in
  * `"our q4 (budget)ary plan"`.
+ *
+ * Callers order the alternatives; the pattern preserves that order, so a caller
+ * that needs `"action item"` to win over `"action"` sorts longest-first before
+ * calling. Returns `null` when nothing usable is left — an empty alternation
+ * would match the empty string at every position.
+ *
+ * @param keywords Literal keywords; regex metacharacters are escaped.
+ * @param flags    RegExp flags. `"i"` (the default) tests presence; add `"g"` to
+ *                 walk every occurrence.
  */
-function buildKeywordPattern(keyword: string): RegExp {
-  return new RegExp(`(?<!\\w)${escapeForRegExp(keyword)}(?!\\w)`, "i");
+export function buildKeywordPattern(
+  keywords: string[],
+  flags = "i",
+): RegExp | null {
+  const alternatives = keywords
+    .filter((keyword) => typeof keyword === "string" && keyword !== "")
+    .map(escapeForRegExp);
+
+  if (alternatives.length === 0) return null;
+
+  return new RegExp(`(?<!\\w)(?:${alternatives.join("|")})(?!\\w)`, flags);
 }
 
 /**
@@ -65,7 +90,7 @@ export function matchKeywords(text: string, keywords: string[]): string[] {
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
-    if (buildKeywordPattern(trimmed).test(text)) {
+    if (buildKeywordPattern([trimmed])?.test(text) === true) {
       matched.push(keyword);
     }
   }

@@ -10,6 +10,7 @@
  */
 
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { ParticipantActivity } from "../lib/meeting/types";
 
 export type ParticipantTimelineProps = {
@@ -21,16 +22,16 @@ export function ParticipantTimeline({ participants }: ParticipantTimelineProps) 
   return (
     <section
       aria-label="Participants"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="rounded-[7px] border border-edge bg-panel"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
+      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
         Participants
       </h2>
 
       {participants.length === 0 ? (
         <p
           data-testid="participants-empty"
-          className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
+          className="px-4 py-6 text-center text-sm text-ink-2"
         >
           No participants yet&hellip;
         </p>
@@ -43,8 +44,17 @@ export function ParticipantTimeline({ participants }: ParticipantTimelineProps) 
               data-participant-id={activity.participant.id}
               className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
             >
-              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-200">
-                {speakerName(activity.participant)}
+              <span className="flex items-baseline gap-2">
+                <span
+                  aria-hidden="true"
+                  style={{
+                    backgroundColor: speakerColorVar(activity.participant.id),
+                  }}
+                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                />
+                <span className="text-xs font-medium text-ink">
+                  {speakerName(activity.participant)}
+                </span>
               </span>
 
               {activity.events.map((event, index) => (
@@ -53,11 +63,17 @@ export function ParticipantTimeline({ participants }: ParticipantTimelineProps) 
                   // can legitimately produce two identical (action, ts) pairs.
                   key={`${event.action}-${event.relativeTs}-${index}`}
                   data-testid="participant-marker"
-                  className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
-                    event.action === "join"
-                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                  }`}
+                  // A join is presence, not success, so it borrows the same
+                  // `--color-live` the timeline's join node uses; a leave is
+                  // neutral. Neither is a pill any more — a hairline chip keeps
+                  // the rail reading as telemetry.
+                  style={{
+                    color:
+                      event.action === "join"
+                        ? "var(--color-live)"
+                        : "var(--color-ink-2)",
+                  }}
+                  className="rounded-[4px] border border-grid px-1.5 py-px font-mono text-[10px]"
                 >
                   {event.action === "join" ? "Joined" : "Left"}{" "}
                   {formatTimestamp(event.relativeTs)}

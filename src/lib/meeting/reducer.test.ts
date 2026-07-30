@@ -295,6 +295,70 @@ describe("reduce — status", () => {
   });
 });
 
+describe("reduce — status ordering", () => {
+  it("orders out-of-order arrivals by updatedAt ascending", () => {
+    // Observed live: Recall delivered `in_waiting_room` before `joining_call`
+    // even though `joining_call` happened first.
+    const state = reduceAll([
+      status("in_waiting_room", null, "2026-07-30T02:14:42.000Z"),
+      status("joining_call", null, "2026-07-30T02:14:40.000Z"),
+    ]);
+
+    expect(state.statuses.map((s) => s.code)).toEqual([
+      "joining_call",
+      "in_waiting_room",
+    ]);
+    expect(state.statuses.map((s) => s.updatedAt)).toEqual([
+      "2026-07-30T02:14:40.000Z",
+      "2026-07-30T02:14:42.000Z",
+    ]);
+  });
+
+  it("sorts an arbitrarily shuffled burst of arrivals", () => {
+    const state = reduceAll([
+      status("in_call_not_recording", null, "2026-07-30T02:14:45.000Z"),
+      status("in_waiting_room", null, "2026-07-30T02:14:42.000Z"),
+      status("in_call_recording", null, "2026-07-30T02:14:50.000Z"),
+      status("joining_call", null, "2026-07-30T02:14:40.000Z"),
+    ]);
+
+    expect(state.statuses.map((s) => s.code)).toEqual([
+      "joining_call",
+      "in_waiting_room",
+      "in_call_not_recording",
+      "in_call_recording",
+    ]);
+  });
+
+  it("keeps arrival order for entries sharing an updatedAt (stable)", () => {
+    const sameTs = "2026-07-30T02:14:42.000Z";
+    const state = reduceAll([
+      status("joining_call", "a", sameTs),
+      status("in_waiting_room", "b", sameTs),
+      status("in_call_not_recording", "c", sameTs),
+    ]);
+
+    expect(state.statuses.map((s) => s.subCode)).toEqual(["a", "b", "c"]);
+  });
+
+  it("inserts an earlier arrival before an equal-timestamp run, after older entries", () => {
+    const sameTs = "2026-07-30T02:14:45.000Z";
+    const state = reduceAll([
+      status("first", null, "2026-07-30T02:14:40.000Z"),
+      status("tied_a", null, sameTs),
+      status("tied_b", null, sameTs),
+      status("late_arrival", null, "2026-07-30T02:14:42.000Z"),
+    ]);
+
+    expect(state.statuses.map((s) => s.code)).toEqual([
+      "first",
+      "late_arrival",
+      "tied_a",
+      "tied_b",
+    ]);
+  });
+});
+
 describe("reduce — ended", () => {
   it.each(["done", "fatal", "call_ended"])(
     "marks the meeting ended on status %s",
@@ -309,6 +373,23 @@ describe("reduce — ended", () => {
     expect(reduce(ended, transcript(alice, [word("late", 1, 2)])).ended).toBe(
       true,
     );
+  });
+
+  it("stays ended when an earlier status arrives after done, and still sorts", () => {
+    const ended = reduce(
+      initialState,
+      status("done", null, "2026-07-30T02:20:00.000Z"),
+    );
+    const withLate = reduce(
+      ended,
+      status("in_call_recording", null, "2026-07-30T02:15:00.000Z"),
+    );
+
+    expect(withLate.ended).toBe(true);
+    expect(withLate.statuses.map((s) => s.code)).toEqual([
+      "in_call_recording",
+      "done",
+    ]);
   });
 });
 

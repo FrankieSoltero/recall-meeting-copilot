@@ -83,6 +83,33 @@ function withParticipantEvent(
 }
 
 /**
+ * Inserts a status entry so the list stays ordered by `updatedAt` ascending.
+ *
+ * Recall's status webhooks do NOT arrive in chronological order (observed live:
+ * `in_waiting_room` delivered before the `joining_call` that preceded it), which
+ * made the UI's "latest status" wrong. Ordering here — rather than in a view —
+ * keeps the server snapshot and the browser fold identical.
+ *
+ * `updatedAt` is ISO-8601 UTC with fixed-width fields, so a lexicographic
+ * compare is a correct chronological compare. The scan walks back from the end
+ * only past entries strictly newer than the incoming one, so equal timestamps
+ * keep arrival order (stable) and the common in-order case is O(1).
+ */
+function withStatusEntry(
+  statuses: StatusEntry[],
+  entry: StatusEntry,
+): StatusEntry[] {
+  let index = statuses.length;
+  while (index > 0 && statuses[index - 1].updatedAt > entry.updatedAt) {
+    index -= 1;
+  }
+
+  if (index === statuses.length) return [...statuses, entry];
+
+  return [...statuses.slice(0, index), entry, ...statuses.slice(index)];
+}
+
+/**
  * Folds one event into the meeting state.
  *
  * @returns a new state; `state` itself is never modified. Events that carry no
@@ -157,7 +184,9 @@ export function reduce(state: MeetingState, event: MeetingEvent): MeetingState {
       return {
         ...state,
         botId: state.botId ?? event.botId,
-        statuses: [...state.statuses, entry],
+        statuses: withStatusEntry(state.statuses, entry),
+        // `ended` is derived from the status CODE, never from list position, so
+        // a late-arriving pre-terminal status cannot un-end a finished meeting.
         ended: state.ended || TERMINAL_STATUS_CODES.has(event.code),
       };
     }

@@ -42,7 +42,7 @@ One entry per lesson; newest last.
   `webhook-signature`, so every genuine delivery was rejected with a perfectly
   valid signature. The route tests could not catch it: they constructed the
   requests themselves, using the same header names the route expected.
-- **Fix:** `238a3ca` — read the signature triple from either family
+- **Fix:** `b1b024d` — read the signature triple from either family
   (`svix-*` preferred), requiring all three headers of *one* family so a stray
   header from the other cannot splice a half-valid triple, then normalize onto
   the `svix-*` names the library accepts. Reproduced locally byte-for-byte
@@ -65,7 +65,7 @@ One entry per lesson; newest last.
   `transcript.partial_data` events. A dashboard whose whole premise is
   "real-time" showed an empty pane for over two minutes and then dumped one
   block. The default optimizes accuracy, not latency.
-- **Fix:** `a0c8c0a` — `TRANSCRIPT_PROVIDER` now sets
+- **Fix:** `72d4263` — `TRANSCRIPT_PROVIDER` now sets
   `mode: "prioritize_low_latency"`. The next bot streamed 202
   `transcript.partial_data` and 36 `transcript.data` events. Note that
   `recording_config` is fixed at bot creation, so verifying the change required
@@ -79,13 +79,13 @@ One entry per lesson; newest last.
 
 ## 2026-07-30 — Low-latency mode requires `language_code`, and only accepts `"en"`
 
-- **Context:** Applying the low-latency fix above, immediately after `a0c8c0a`.
+- **Context:** Applying the low-latency fix above, immediately after `72d4263`.
 - **Mistake:** Set `mode: "prioritize_low_latency"` alone. Create-bot came back
   HTTP 400: `"language_code other than english is not supported in low latency
   mode"` — even though no language had been specified at all. Then guessed at
   the value: `"en-US"` and `"english"` were both rejected as `is not a valid
   choice`.
-- **Fix:** `77a922e` — pin `language_code: "en"` alongside the mode, with the
+- **Fix:** `990d9cd` — pin `language_code: "en"` alongside the mode, with the
   probing results recorded in the `TRANSCRIPT_PROVIDER` doc comment so the next
   reader does not repeat the guessing.
 - **Lesson:** Enabling one option can make a second option mandatory, and the
@@ -106,7 +106,7 @@ One entry per lesson; newest last.
   status — a bot waiting to be admitted looked like it was still "connecting",
   so the operator did not know to admit it. The demo-critical failure was the
   wrong instruction on screen, not the wrong array order.
-- **Fix:** `2c2c3d0` — insert status entries ordered by `updatedAt`, stable on
+- **Fix:** `e551efa` — insert status entries ordered by `updatedAt`, stable on
   ties so equal timestamps keep arrival order. The ordering is covered by tests
   that were confirmed revert-sensitive.
 - **Lesson:** Webhook delivery being at-least-once is well known; that it is

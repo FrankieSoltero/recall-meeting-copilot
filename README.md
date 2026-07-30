@@ -256,7 +256,7 @@ app's model of the API differed from the API. This is the most useful thing in
 the repo, so it is written down rather than quietly fixed.
 
 **1. Recall signs status webhooks with Standard-Webhooks header names, not
-`svix-*`.** (`238a3ca`)
+`svix-*`.** (`b1b024d`)
 The status route required `svix-id` / `svix-timestamp` / `svix-signature` and
 returned 401 *before* attempting verification. Recall's Svix deployment actually
 sends `webhook-id` / `webhook-timestamp` / `webhook-signature`. Every real
@@ -268,7 +268,7 @@ deliveries (401 → 200). Lesson: a signature library's canonical header names a
 not necessarily the ones on the wire.
 
 **2. Default `recallai_streaming` config emits zero partials and buffers for
-minutes.** (`a0c8c0a`)
+minutes.** (`72d4263`)
 With `{ recallai_streaming: {} }`, Recall buffered **130 seconds** of continuous
 speech into a *single* `transcript.data` event of 126 words and sent **zero**
 `transcript.partial_data` events. A dashboard whose entire premise is
@@ -280,14 +280,14 @@ partials — the next bot streamed 202 partials and 36 finals. Note that
 bot, not a reconfigured one.
 
 **3. Low-latency mode requires `language_code`, and only accepts `"en"`.**
-(`77a922e`)
+(`990d9cd`)
 Adding `mode: "prioritize_low_latency"` alone made create-bot fail with HTTP 400:
 `"language_code other than english is not supported in low latency mode"` — even
 though no language had been specified at all. Probing the validator showed that
 `"en-US"` and `"english"` are both rejected as `is not a valid choice`; the
 accepted value is exactly `"en"`. Two mocked-green config keys, one live 400.
 
-**4. Status webhooks arrive out of order.** (`2c2c3d0`)
+**4. Status webhooks arrive out of order.** (`e551efa`)
 The reducer appended status entries in arrival order. Live delivery is not
 ordered: the run received `in_waiting_room` (timestamped 02:14:42) *after*
 `in_call_not_recording` (02:14:45), so the UI displayed a stale "current" status.

@@ -37,10 +37,10 @@ mocked tests):**
 
 | Commit | Change | Sections affected |
 |---|---|---|
-| `238a3ca` | Recall/Svix delivers **Standard-Webhooks** header names (`webhook-id`/`webhook-timestamp`/`webhook-signature`), not `svix-*`. Both families are now accepted, with same-family binding | §4, §6 |
-| `a0c8c0a` | The default `recallai_streaming` config emits **zero** partials and buffers finals for minutes; `mode: "prioritize_low_latency"` is required for a real-time pane | §4, §5.4, §8 |
-| `77a922e` | Low-latency mode **requires** `language_code`, and accepts exactly `"en"` | §4, §5.4 |
-| `2c2c3d0` | Status webhooks **arrive out of order**; status entries are ordered by `updatedAt`, not arrival | §6 |
+| `b1b024d` | Recall/Svix delivers **Standard-Webhooks** header names (`webhook-id`/`webhook-timestamp`/`webhook-signature`), not `svix-*`. Both families are now accepted, with same-family binding | §4, §6 |
+| `72d4263` | The default `recallai_streaming` config emits **zero** partials and buffers finals for minutes; `mode: "prioritize_low_latency"` is required for a real-time pane | §4, §5.4, §8 |
+| `990d9cd` | Low-latency mode **requires** `language_code`, and accepts exactly `"en"` | §4, §5.4 |
+| `e551efa` | Status webhooks **arrive out of order**; status entries are ordered by `updatedAt`, not arrival | §6 |
 
 Also confirmed live (amendment 12 closed, no fix needed): chat text is nested at
 `data.data.data.text`, and the post-call transcript download is an array of
@@ -178,10 +178,10 @@ reducer. One code path for live and replay.
 | Capability | Endpoint / mechanism | As-built detail |
 |---|---|---|
 | Send bot to meeting | `POST /api/v1/bot/` with `meeting_url`, `recording_config` incl. real-time transcript + `realtime_endpoints` (webhook) | Auth is the **raw** API key in `Authorization` — no `Bearer`/`Token` prefix (a prefix yields 401). Base URL `https://${RECALL_REGION}.recall.ai/api/v1` |
-| Transcription provider | `recording_config.transcript.provider` | `{ recallai_streaming: { mode: "prioritize_low_latency", language_code: "en" } }`. **Both options are load-bearing and were forced by live testing** — see below (`a0c8c0a`, `77a922e`) |
+| Transcription provider | `recording_config.transcript.provider` | `{ recallai_streaming: { mode: "prioritize_low_latency", language_code: "en" } }`. **Both options are load-bearing and were forced by live testing** — see below (`72d4263`, `990d9cd`) |
 | Live transcript | `transcript.data` real-time webhook events | Plus `transcript.partial_data` for interim results (amendment 4) |
 | Participant events | participant join/leave real-time events | Plus `participant_events.chat_message` (amendment 3); chat text nests at `data.data.data.text` — **confirmed live** |
-| Bot lifecycle | bot status-change webhooks (Svix-signed) | Endpoint is **dashboard-registered only** (Recall exposes no API for webhook endpoints). Signature headers arrive as `webhook-*`, not `svix-*` — see below (`238a3ca`) |
+| Bot lifecycle | bot status-change webhooks (Svix-signed) | Endpoint is **dashboard-registered only** (Recall exposes no API for webhook endpoints). Signature headers arrive as `webhook-*`, not `svix-*` — see below (`b1b024d`) |
 | Recording + transcript retrieval | `GET /api/v1/bot/:id/` → `media_shortcuts` (video/transcript URLs) | `recordings[0].media_shortcuts.video_mixed.data.download_url` and `...transcript.data.download_url`; both are pre-signed and expire. The transcript download is an array of `{ participant, words: [{ text, start_timestamp, end_timestamp }] }` — **confirmed live** |
 
 Exact payload shapes, provider choice for transcription (Recall.ai streaming
@@ -191,17 +191,17 @@ plan phase** — not assumed from memory.
 **As-built (Task 18 live verification).** Docs-phase verification was necessary
 but not sufficient. Three of the five rows above changed only after real traffic:
 
-- `238a3ca` — the status endpoint required `svix-id`/`svix-timestamp`/
+- `b1b024d` — the status endpoint required `svix-id`/`svix-timestamp`/
   `svix-signature` and returned 401 *before* verifying. Recall's Svix deployment
   sends the Standard-Webhooks names `webhook-id`/`webhook-timestamp`/
   `webhook-signature`, so every genuine delivery was rejected with a valid
   signature. Both families are now accepted, bound to one family per delivery.
-- `a0c8c0a` — with `{ recallai_streaming: {} }` Recall buffered 130 s of speech
+- `72d4263` — with `{ recallai_streaming: {} }` Recall buffered 130 s of speech
   into one `transcript.data` of 126 words and emitted **zero** partials. The
   designed "real-time" pane was, in practice, not real-time.
   `mode: "prioritize_low_latency"` fixed it (202 partials + 36 finals on the
   next bot).
-- `77a922e` — low-latency mode makes `language_code` mandatory (HTTP 400
+- `990d9cd` — low-latency mode makes `language_code` mandatory (HTTP 400
   without it) and accepts exactly `"en"`; `"en-US"` and `"english"` are
   rejected.
 
@@ -265,7 +265,7 @@ their conditional fix tasks never fired.
 
 - Bot failure states (`fatal`, waiting-room rejection, recording denied) render
   in the status timeline with the Recall-provided sub-code and a human hint.
-  *As-built (`2c2c3d0`): status entries are ordered by their own `updatedAt`,
+  *As-built (`e551efa`): status entries are ordered by their own `updatedAt`,
   not by arrival — **status webhooks arrive out of order**. The live run
   delivered `in_waiting_room` (02:14:42) after `in_call_not_recording`
   (02:14:45), so the timeline's last row — which an operator reads as "what is
@@ -277,7 +277,7 @@ their conditional fix tasks never fired.
   - *"Reject bad signatures" is the status endpoint's contract; the real-time
     endpoint rejects a bad **query token** with the same 401. Signature headers
     are read from either the `svix-*` or the `webhook-*` family, all three
-    headers of one family required (`238a3ca`).*
+    headers of one family required (`b1b024d`).*
   - *"Dedupe by event id" is scoped to status events, keyed by the Svix
     delivery id in a capped, process-local `Set`. Real-time events carry no
     delivery id, so duplicate transcripts are dropped one layer down by the
@@ -317,7 +317,7 @@ deleted.*
 | Risk | Mitigation | As-built outcome |
 |---|---|---|
 | Live demo fails (ngrok, Meet, account limits) | Replay mode is a first-class feature, rehearsed before the call | Held. ngrok was unavailable; a cloudflared quick tunnel substituted with no code change. Replay was exercised on both the bundled fixture and the captured live session |
-| Test account lacks Recall streaming transcription | Fallback to `meeting_captions`; abstraction keeps it a config change | Fallback not needed — but the abstraction paid off anyway: the two live-forced provider fixes (`a0c8c0a`, `77a922e`) were one-constant edits with zero test changes |
+| Test account lacks Recall streaming transcription | Fallback to `meeting_captions`; abstraction keeps it a config change | Fallback not needed — but the abstraction paid off anyway: the two live-forced provider fixes (`72d4263`, `990d9cd`) were one-constant edits with zero test changes |
 | 24h scope creep | Post-call analytics kept to per-speaker stats; keyword panel is the only "insight" feature | Held. The only in-scope additions were chat, partials, and the bot list (amendments 3, 4, 6) |
 | *(unforeseen)* Mocked tests pass while the real API disagrees | — | **Materialized.** A fully green suite missed four real defects; only the live run found them. Logged in `docs/mistakes-and-fixes.md` and surfaced in the README |
 

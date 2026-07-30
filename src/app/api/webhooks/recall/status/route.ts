@@ -2,15 +2,21 @@
  * Bot status webhook ingest: `POST /api/webhooks/recall/status`.
  *
  * Recall signs status deliveries with Svix, so this endpoint verifies the
- * `svix-id` / `svix-timestamp` / `svix-signature` triple against
- * `RECALL_WEBHOOK_SECRET` before it looks at the body. Verification is done by
- * the `svix` library rather than hand-rolled HMAC: it also enforces the
- * timestamp tolerance that makes replay of an old signed body fail.
+ * id / timestamp / signature triple against `RECALL_WEBHOOK_SECRET` before it
+ * looks at the body. Verification is done by the `svix` library rather than
+ * hand-rolled HMAC: it also enforces the timestamp tolerance that makes replay
+ * of an old signed body fail.
  *
- * Deliveries are deduped by `svix-id`, Svix's stable per-message id: a retry
- * (Recall re-sends on any non-2xx, and at-least-once delivery is expected)
- * carries the same id, and must be acknowledged without being dispatched a
- * second time.
+ * Svix sends that triple under either of two header families — its own
+ * `svix-id` / `svix-timestamp` / `svix-signature`, or the Standard Webhooks
+ * `webhook-id` / `webhook-timestamp` / `webhook-signature`. Recall's deployment
+ * sends the latter, so both are accepted (`svix-*` wins when both are present);
+ * the signature bytes are identical either way.
+ *
+ * Deliveries are deduped by the delivery id, Svix's stable per-message id: a
+ * retry (Recall re-sends on any non-2xx, and at-least-once delivery is
+ * expected) carries the same id, and must be acknowledged without being
+ * dispatched a second time.
  *
  * Response policy mirrors the real-time route: 401 for a bad signature, 400
  * only for a body that is not valid JSON, 200 for everything else — including
@@ -41,22 +47,22 @@ declare global {
   var __recallStatusDeliveryIds__: Set<string> | undefined;
 }
 
-/** The process-wide set of already-processed `svix-id`s. */
+/** The process-wide set of already-processed delivery ids. */
 function deliveryIds(): Set<string> {
   globalThis.__recallStatusDeliveryIds__ ??= new Set<string>();
   return globalThis.__recallStatusDeliveryIds__;
 }
 
 /**
- * Record `svixId` as processed.
+ * Record `deliveryId` as processed.
  *
  * @returns `false` if it was already known (i.e. this is a duplicate delivery).
  */
-function rememberDelivery(svixId: string): boolean {
+function rememberDelivery(deliveryId: string): boolean {
   const ids = deliveryIds();
-  if (ids.has(svixId)) return false;
+  if (ids.has(deliveryId)) return false;
 
-  ids.add(svixId);
+  ids.add(deliveryId);
   // `Set` iterates in insertion order, so the first key is the oldest id.
   while (ids.size > MAX_REMEMBERED_DELIVERIES) {
     const oldest = ids.values().next();
@@ -66,17 +72,53 @@ function rememberDelivery(svixId: string): boolean {
   return true;
 }
 
+/** The signature triple lifted off a delivery, whatever it was named. */
+interface SignatureHeaders {
+  id: string;
+  timestamp: string;
+  signature: string;
+}
+
+/**
+ * The header-name families Svix delivers the signature triple under, in
+ * precedence order: Svix's own names first, then Standard Webhooks.
+ */
+const HEADER_PREFIXES = ["svix", "webhook"] as const;
+
+/**
+ * Read the signature triple off `headers`.
+ *
+ * A family only counts if all three of its headers are present, so a delivery
+ * carrying a stray header from the other family cannot produce a spliced triple
+ * that fails verification for the wrong reason.
+ *
+ * @returns `null` when neither family is complete.
+ */
+function readSignatureHeaders(headers: Headers): SignatureHeaders | null {
+  for (const prefix of HEADER_PREFIXES) {
+    const id = headers.get(`${prefix}-id`);
+    const timestamp = headers.get(`${prefix}-timestamp`);
+    const signature = headers.get(`${prefix}-signature`);
+    if (id !== null && timestamp !== null && signature !== null) {
+      return { id, timestamp, signature };
+    }
+  }
+  return null;
+}
+
 export async function POST(req: Request): Promise<Response> {
   const env = getEnv();
 
-  const svixId = req.headers.get("svix-id");
-  const svixTimestamp = req.headers.get("svix-timestamp");
-  const svixSignature = req.headers.get("svix-signature");
+  const signed = readSignatureHeaders(req.headers);
 
-  if (svixId === null || svixTimestamp === null || svixSignature === null) {
-    console.warn("[webhook] status: rejected delivery missing Svix headers");
+  if (signed === null) {
+    console.warn(
+      "[webhook] status: rejected delivery missing signature headers (svix-* or webhook-*)",
+    );
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
+
+  const deliveryId = signed.id;
 
   // The signature covers the exact bytes sent, so the body must be read as text
   // and verified before it is parsed.
@@ -87,15 +129,17 @@ export async function POST(req: Request): Promise<Response> {
   // misreported as the caller's bad signature.
   const verifier = new Webhook(env.recallWebhookSecret);
   try {
+    // Normalized onto the `svix-*` names: the values are what is signed, and
+    // the library accepts this family regardless of how the wire named it.
     verifier.verify(rawBody, {
-      "svix-id": svixId,
-      "svix-timestamp": svixTimestamp,
-      "svix-signature": svixSignature,
+      "svix-id": signed.id,
+      "svix-timestamp": signed.timestamp,
+      "svix-signature": signed.signature,
     });
   } catch {
     // Never log the signature or the body of an unverified delivery.
     console.warn(
-      `[webhook] status: rejected delivery ${svixId} with invalid signature`,
+      `[webhook] status: rejected delivery ${deliveryId} with invalid signature`,
     );
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -105,15 +149,15 @@ export async function POST(req: Request): Promise<Response> {
     body = JSON.parse(rawBody);
   } catch {
     console.warn(
-      `[webhook] status: rejected delivery ${svixId} with unparseable body`,
+      `[webhook] status: rejected delivery ${deliveryId} with unparseable body`,
     );
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
 
   // Only signed, parseable deliveries are remembered, so neither a forged id nor
   // a broken body can suppress a later genuine delivery.
-  if (!rememberDelivery(svixId)) {
-    console.warn(`[webhook] status: skipping duplicate delivery ${svixId}`);
+  if (!rememberDelivery(deliveryId)) {
+    console.warn(`[webhook] status: skipping duplicate delivery ${deliveryId}`);
     return Response.json({ ok: true });
   }
 

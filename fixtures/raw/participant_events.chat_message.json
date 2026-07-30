@@ -1,0 +1,28 @@
+{
+  "event": "participant_events.chat_message",
+  "data": {
+    "data": {
+      "participant": {
+        "id": 100,
+        "name": "Ada Lovelace",
+        "is_host": true,
+        "platform": "zoom",
+        "extra_data": {},
+        "email": null
+      },
+      "timestamp": {
+        "absolute": "2026-07-30T12:05:12.750Z",
+        "relative": 312.75
+      },
+      "data": {
+        "text": "Sharing the rollout doc in the chat now."
+      }
+    },
+    "realtime_endpoint": { "id": "9f2c1a30-4b6e-4a7e-8a11-2c3d4e5f6071" },
+    "recording": { "id": "c41e77a2-95bb-4d38-8f61-0ab2c3d4e5f6" },
+    "bot": {
+      "id": "bd7f2c58-1e94-4a02-b6d3-77e8f9a0b1c2",
+      "metadata": {}
+    }
+  }
+}

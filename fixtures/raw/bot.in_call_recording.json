@@ -1,0 +1,14 @@
+{
+  "event": "bot.in_call_recording",
+  "data": {
+    "data": {
+      "code": "in_call_recording",
+      "sub_code": null,
+      "updated_at": "2026-07-30T12:00:00Z"
+    },
+    "bot": {
+      "id": "bd7f2c58-1e94-4a02-b6d3-77e8f9a0b1c2",
+      "metadata": {}
+    }
+  }
+}

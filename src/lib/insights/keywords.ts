@@ -28,19 +28,16 @@ function escapeForRegExp(value: string): string {
 /**
  * Builds a whole-word/phrase matcher for one literal keyword.
  *
- * `\b` is unusable here because a keyword may begin or end with a non-word
- * character (e.g. `"q4 (budget)"`), where `\b` asserts the opposite of what is
- * intended. Instead each edge only asserts "not adjacent to another word
- * character" when the keyword's own edge character is a word character.
+ * `\b` is unusable here because it is defined relative to BOTH sides of a
+ * position, so a keyword that begins or ends with a non-word character (e.g.
+ * `"q4 (budget)"`) inverts the assertion and fails to match at all. The
+ * lookarounds below constrain only the TEXT's adjacent character, so they are
+ * applied unconditionally on both sides regardless of the keyword's own edge
+ * characters: `"q4 (budget)"` matches in `"our q4 (budget) plan"` but not in
+ * `"our q4 (budget)ary plan"`.
  */
 function buildKeywordPattern(keyword: string): RegExp {
-  const escaped = escapeForRegExp(keyword);
-  const startsWithWordChar = /^\w/.test(keyword);
-  const endsWithWordChar = /\w$/.test(keyword);
-  const prefix = startsWithWordChar ? "(?<!\\w)" : "";
-  const suffix = endsWithWordChar ? "(?!\\w)" : "";
-
-  return new RegExp(`${prefix}${escaped}${suffix}`, "i");
+  return new RegExp(`(?<!\\w)${escapeForRegExp(keyword)}(?!\\w)`, "i");
 }
 
 /**

@@ -12,9 +12,10 @@ Every webhook the app receives is also appended to a JSONL session log, so any
 session — including the bundled synthetic one — can be replayed through the
 identical pipeline with no Recall account at all.
 
-<!-- HERO SCREENSHOT PLACEHOLDER: a capture of a `fixtures/demo-session.jsonl`
-     replay session (synthetic speakers only) goes here. Not committed yet —
-     no image is referenced so the README renders cleanly without one. -->
+![Live meeting dashboard during a replay of the bundled synthetic fixture: streaming transcript with speaker names and timestamps, keyword-highlighted utterances, bot-status timeline, and keyword-flags panel](docs/images/live-view.png)
+
+*Live view, replaying the bundled synthetic fixture `fixtures/demo-session.jsonl`
+— fictional speakers, not a real meeting.*
 
 ## Why this demo
 
@@ -116,6 +117,12 @@ exactly the same dispatch → store → SSE → reducer path that live webhooks 
 with non-status events paced 350 ms apart so it reads at conversation speed. The
 UI cannot tell the difference; only the post-call panel knows, because replay
 ids carry no Recall media.
+
+![Post-call view of the same synthetic replay session: a "replay session — no media" note in place of the recording, per-speaker stats, the full transcript grouped by speaker, and the completed status timeline](docs/images/post-call-view.png)
+
+*Post-call view of the same `fixtures/demo-session.jsonl` replay — the recording
+slot shows the "replay session — no media" note because replay ids carry no
+Recall media.*
 
 Replay also works on any captured session file:
 

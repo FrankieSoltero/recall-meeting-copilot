@@ -112,9 +112,10 @@ const transcriptEventSchema = z
 /**
  * `participant_events.join` / `.leave` / `.chat_message`.
  *
- * The chat text nesting (`data.data.data.text`) is a documented guess pending
- * confirmation against a live capture; it is optional here so join/leave — which
- * carry no inner `data` — validate against the same schema.
+ * The chat text nesting (`data.data.data.text`) was confirmed correct against a
+ * live Recall `participant_events.chat_message` payload during the Task 18 live
+ * smoke; it is optional here so join/leave — which carry no inner `data` —
+ * validate against the same schema.
  */
 const participantEventSchema = z
   .object({

@@ -30,8 +30,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files / secrets — never commit real env files.
+# `.env.example` is the committed template (no real values).
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -44,9 +46,6 @@ next-env.d.ts
 
 # Interview source material — never commit
 DXE Technical Interview.pdf
-
-# Secrets
-.env
 
 # Runtime session artifacts
 sessions/

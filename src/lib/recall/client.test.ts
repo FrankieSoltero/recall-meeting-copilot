@@ -249,6 +249,20 @@ describe("error handling", () => {
 
 describe("TRANSCRIPT_PROVIDER", () => {
   it("is the single source of truth for the transcript provider", () => {
-    expect(TRANSCRIPT_PROVIDER).toEqual({ recallai_streaming: {} });
+    // Pins the exact wire shape. Live-verified: without `mode`, Recall buffers
+    // ~130s of speech into one `transcript.data` and emits no partials at all,
+    // so the real-time pane stays empty for minutes.
+    expect(TRANSCRIPT_PROVIDER).toEqual({
+      recallai_streaming: { mode: "prioritize_low_latency" },
+    });
+  });
+
+  it("requests low-latency streaming and leaves language_code to Recall", () => {
+    expect(TRANSCRIPT_PROVIDER.recallai_streaming.mode).toBe(
+      "prioritize_low_latency",
+    );
+    expect(
+      Object.keys(TRANSCRIPT_PROVIDER.recallai_streaming),
+    ).not.toContain("language_code");
   });
 });

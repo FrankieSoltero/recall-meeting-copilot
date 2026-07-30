@@ -18,7 +18,18 @@
  *  - POST-CALL — `PostCallPanel`: the recording, the stats and the full
  *                transcript, which is what a finished meeting is read for.
  *
- * The side rail holds the analytics that stay useful in both readings.
+ * LAYOUT RULE — only UNBOUNDED content scrolls.
+ *
+ * The page used to stack the status list, the keyword panel and the talk-time
+ * meter in a scrolling side rail. All three are bounded — they have a natural
+ * finished height — so the rail's scrollbar bought nothing and cost everything:
+ * talk time, the headline number of the whole product, sat below the fold. The
+ * timeline meanwhile is the one thing that grows for the length of the meeting,
+ * and it sat in a fixed column.
+ *
+ * So the bounded signals are hoisted into two full-width strips that are always
+ * visible — vitals (identity, phase, talk-time share, counts) and the status
+ * stepper — and the only scrolling region left is the timeline's own body.
  */
 
 import { use, useState } from "react";
@@ -30,7 +41,8 @@ import { ParticipantTimeline } from "../../../components/ParticipantTimeline";
 import { PostCallPanel } from "../../../components/PostCallPanel";
 import { StatusTimeline } from "../../../components/StatusTimeline";
 import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
-import { DEFAULT_KEYWORDS } from "../../../lib/insights/keywords";
+import { DEFAULT_KEYWORDS, matchKeywords } from "../../../lib/insights/keywords";
+import { formatDuration } from "../../../lib/meeting/format";
 import {
   meetingPhase,
   meetingPhaseLabel,
@@ -111,6 +123,131 @@ function ConnectionIndicator({ connected }: { connected: boolean }) {
   );
 }
 
+/** `Math.max` that ignores the non-finite values webhook data can carry. */
+function later(current: number, candidate: number): number {
+  return Number.isFinite(candidate) && candidate > current ? candidate : current;
+}
+
+/**
+ * How far into the meeting the data reaches, in seconds from recording start.
+ *
+ * Deliberately derived from the event streams rather than from a ticking clock:
+ * every timestamp in `MeetingState` is already relative to recording start, so
+ * the newest moment across speech, presence and chat IS the elapsed time. A
+ * `setInterval` would re-render the whole page every second to animate a number
+ * nobody is watching, and would drift away from the axis it sits above the
+ * moment the stream stalls — showing 12:00 elapsed on a feed that died at 4:10.
+ */
+function elapsedSeconds(state: MeetingState): number {
+  let latest = 0;
+
+  for (const utterance of state.utterances) {
+    latest = later(latest, utterance.start);
+    latest = later(latest, utterance.end);
+  }
+  for (const activity of state.participants) {
+    for (const event of activity.events) latest = later(latest, event.relativeTs);
+  }
+  for (const message of state.chat) latest = later(latest, message.relativeTs);
+
+  return latest;
+}
+
+/** One compact stat: a quiet label over a mono value. */
+function Stat({
+  testId,
+  label,
+  value,
+}: {
+  testId: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div data-testid={testId} className="flex flex-col gap-0.5">
+      <dt className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
+        {label}
+      </dt>
+      {/* Mono so the three values stay a readable row as they change. */}
+      <dd className="font-mono text-[13px] text-ink tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * The always-visible strip: who this is, what it is doing, who is talking, and
+ * three numbers. Bounded by construction, so it never needs a scrollbar.
+ */
+function MeetingVitals({
+  botId,
+  state,
+  connected,
+  keywords,
+}: {
+  botId: string;
+  state: MeetingState;
+  connected: boolean;
+  keywords: string[];
+}) {
+  // Recomputed on render rather than cached in the reducer, for the same reason
+  // as in `KeywordPanel`: the keyword list is user-editable, so the count has to
+  // follow an edit without re-folding the event log.
+  const flagCount = state.utterances.reduce(
+    (total, utterance) => total + matchKeywords(utterance.text, keywords).length,
+    0,
+  );
+
+  return (
+    <section
+      data-testid="meeting-vitals"
+      aria-label="Meeting vitals"
+      className="flex flex-col gap-4 rounded-[7px] border border-edge bg-panel px-4 py-3 lg:flex-row lg:items-center lg:gap-6"
+    >
+      <div className="flex min-w-0 flex-col gap-1 lg:w-52 lg:shrink-0">
+        <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-ink">
+          Meeting
+          {/* Bot ids are long and unbreakable; truncating keeps the header on
+              one line instead of letting the page scroll sideways. */}
+          <span className="truncate font-mono text-[11px] font-normal text-ink-2">
+            {botId}
+          </span>
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <PhasePill statuses={state.statuses} />
+          <ConnectionIndicator connected={connected} />
+        </div>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <TalkTimeMeter
+          talkTimeSeconds={state.talkTimeSeconds}
+          participants={state.participants}
+          utterances={state.utterances}
+        />
+      </div>
+
+      <dl className="flex shrink-0 gap-5">
+        <Stat
+          testId="meeting-elapsed"
+          label="elapsed"
+          value={formatDuration(elapsedSeconds(state))}
+        />
+        <Stat
+          testId="meeting-utterance-count"
+          label="utterances"
+          value={String(state.utterances.length)}
+        />
+        <Stat
+          testId="meeting-flag-count"
+          label="flags"
+          value={String(flagCount)}
+        />
+      </dl>
+    </section>
+  );
+}
+
 export default function Page({
   params,
 }: {
@@ -127,29 +264,28 @@ export default function Page({
 
   return (
     <main className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-ink">
-          Meeting
-          {/* Bot ids are long and unbreakable; truncating keeps the header on
-              one line instead of letting the page scroll sideways. */}
-          <span className="truncate font-mono text-[11px] font-normal text-ink-2">
-            {botId}
-          </span>
-        </h1>
-
-        <div className="flex shrink-0 items-center gap-3">
-          <PhasePill statuses={state.statuses} />
-          <ConnectionIndicator connected={connected} />
-        </div>
-      </div>
+      <MeetingVitals
+        botId={botId}
+        state={state}
+        connected={connected}
+        keywords={keywords}
+      />
 
       {/*
-        The timeline is the primary stream and keeps the tall column; the
-        passive panes stack alongside it on wide screens and fall under it on
-        narrow ones, where a side rail would squeeze the axis unreadably.
+        Full width and directly under the vitals: the stepper's banners are calls
+        to action ("let the bot in", "the host denied recording") that are
+        worthless once scrolled past, and one row is all the height they need.
       */}
-      <div className="grid gap-4 lg:h-[74vh] lg:grid-cols-3">
-        <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-full">
+      <StatusTimeline statuses={state.statuses} />
+
+      {/*
+        `items-start` rather than a fixed row height: the primary column owns the
+        height (and scrolls inside itself), while the rail keeps its natural one.
+        A stretched rail with no scrollbar would spill its contents out of a
+        fixed row on a short viewport.
+      */}
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-[70vh]">
           {state.ended ? (
             <PostCallPanel state={state} botId={botId} />
           ) : (
@@ -157,22 +293,14 @@ export default function Page({
           )}
         </div>
 
-        <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto">
-          {/*
-            Status sits at the top of the rail because its banners are calls to
-            action ("let the bot in", "the host denied recording") that are
-            worthless once scrolled past.
-          */}
-          <StatusTimeline statuses={state.statuses} />
+        <div
+          data-testid="meeting-rail"
+          className="flex min-w-0 flex-col gap-4"
+        >
           <KeywordPanel
             utterances={state.utterances}
             keywords={keywords}
             onKeywordsChange={setKeywords}
-          />
-          <TalkTimeMeter
-            talkTimeSeconds={state.talkTimeSeconds}
-            participants={state.participants}
-            utterances={state.utterances}
           />
 
           {/*

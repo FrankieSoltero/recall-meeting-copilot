@@ -8,9 +8,10 @@
  * a Promise, so it is unwrapped with `use()` rather than destructured directly.
  */
 
-import { use } from "react";
+import { use, useState } from "react";
 
 import { ChatFeed } from "../../../components/ChatFeed";
+import { KeywordPanel } from "../../../components/KeywordPanel";
 import { ParticipantTimeline } from "../../../components/ParticipantTimeline";
 import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
 import { TranscriptPane } from "../../../components/TranscriptPane";
@@ -44,6 +45,12 @@ export default function Page({
   const { botId } = use(params);
   const { state, connected } = useMeeting(botId);
 
+  // The keyword list lives here rather than inside `KeywordPanel` because the
+  // transcript highlights read the same array: one owner keeps the panel's hits
+  // and the transcript's highlights from ever disagreeing. Session-scoped by
+  // design — nothing is persisted, so every visit starts from the defaults.
+  const [keywords, setKeywords] = useState<string[]>(DEFAULT_KEYWORDS);
+
   return (
     <main className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -66,11 +73,16 @@ export default function Page({
           <TranscriptPane
             utterances={state.utterances}
             partial={state.partial}
-            keywords={DEFAULT_KEYWORDS}
+            keywords={keywords}
           />
         </div>
 
         <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto">
+          <KeywordPanel
+            utterances={state.utterances}
+            keywords={keywords}
+            onKeywordsChange={setKeywords}
+          />
           <TalkTimeMeter
             talkTimeSeconds={state.talkTimeSeconds}
             participants={state.participants}

@@ -153,8 +153,10 @@ describe("bot page", () => {
 
     // The page itself is bounded to the viewport on a laptop: the columns
     // inside it absorb the leftover height, so no total ever spills onto the
-    // document and grows a page scrollbar.
-    expect(rail.closest("main")?.className).toContain("lg:h-[calc(100dvh-");
+    // document and grows a page scrollbar. The height itself is derived from
+    // the shell (`layout.tsx`'s flex column), not a hardcoded pixel offset.
+    expect(rail.closest("main")?.className).toContain("lg:h-full");
+    expect(rail.closest("main")?.className).toContain("lg:min-h-0");
 
     // One panel carrying three tabs, not a stack: the rail is bounded, so the
     // page cannot grow past the fold no matter how much context arrives.

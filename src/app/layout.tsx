@@ -31,14 +31,24 @@ export default function RootLayout({
         `overflow-x-hidden` is a backstop, not the mechanism: wide content owns
         its own `overflow-x-auto` (and long ids truncate), so this only catches
         a future regression before it becomes a horizontally-scrolling page.
+
+        `h-dvh flex flex-col` turns the shell into the single source of truth
+        for how much vertical room a page gets: the header below is a
+        fixed-size row and everything else (the page's own `<main>`) is the
+        flex-1/min-h-0 remainder. A page that wants to pin itself to the
+        viewport sizes its `<main>` off THAT remainder (`h-full`/`flex-1`,
+        never a hardcoded pixel offset), so a taller header or an extra nav
+        line changes the remainder automatically instead of silently breaking
+        a magic-number calc elsewhere.
       */}
-      <body className="min-h-full overflow-x-hidden bg-bg text-ink">
-        <div className="mx-auto max-w-6xl px-4 py-5">
+      <body className="flex h-dvh flex-col overflow-x-hidden bg-bg text-ink">
+        <div className="mx-auto flex min-h-0 max-w-6xl flex-1 flex-col px-4 py-5">
           {/*
             The masthead is instrument chrome: a hairline rule, a small mark,
-            and nothing competing with the meeting data below it.
+            and nothing competing with the meeting data below it. `shrink-0`
+            keeps it a fixed-size row so `<main>` below can claim the rest.
           */}
-          <header className="mb-5 flex items-baseline gap-2 border-b border-edge pb-3">
+          <header className="mb-5 flex shrink-0 items-baseline gap-2 border-b border-edge pb-3">
             <Link
               href="/"
               className="rounded-[3px] text-sm font-semibold tracking-tight text-ink"

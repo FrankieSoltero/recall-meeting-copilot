@@ -268,14 +268,15 @@ export default function Page({
   return (
     // From `lg` up the page is an INSTRUMENT, not a document: it is pinned to
     // the viewport so the columns inside absorb whatever height is left over
-    // and nothing can push a total past the fold. `93px` is the layout's fixed
-    // chrome above and below `main` (the wrapper's `py-5` and the masthead in
-    // `layout.tsx`) — content heights are never baked in, only that constant.
-    // If it ever drifts the failure is cosmetic, not structural: the primary
-    // column and the rail both scroll inside themselves regardless.
-    // Below `lg` the columns fall back to their own `vh` heights and the page
-    // scrolls like the stacked document it becomes.
-    <main className="flex flex-col gap-4 lg:h-[calc(100dvh-93px)]">
+    // and nothing can push a total past the fold. `layout.tsx` makes its shell
+    // a flex column with a fixed-size header row, so what's left for `<main>`
+    // is exactly `h-full` of that remainder — no hardcoded pixel offset to
+    // drift out of sync with the header. `min-h-0` is what lets this flex
+    // child be SMALLER than its content instead of pushing the page; the
+    // primary column and the rail both scroll inside themselves regardless.
+    // Below `lg` neither class is active, the columns fall back to their own
+    // `vh` heights, and the page scrolls like the stacked document it becomes.
+    <main className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <MeetingVitals
         botId={botId}
         state={state}

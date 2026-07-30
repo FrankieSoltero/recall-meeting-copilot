@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -138,7 +138,7 @@ describe("bot page", () => {
     expect(screen.getByTestId("meeting-flag-count").textContent).toContain("0");
   });
 
-  it("scrolls the timeline only — the rail holds keyword flags and never scrolls", async () => {
+  it("scrolls the timeline only — the rail is one tabbed panel that never scrolls", async () => {
     await renderPage(
       meeting({
         statuses: [
@@ -150,7 +150,25 @@ describe("bot page", () => {
     const rail = screen.getByTestId("meeting-rail");
 
     expect(rail.className).not.toContain("overflow-y");
+
+    // The page itself is bounded to the viewport on a laptop: the columns
+    // inside it absorb the leftover height, so no total ever spills onto the
+    // document and grows a page scrollbar.
+    expect(rail.closest("main")?.className).toContain("lg:h-[calc(100dvh-");
+
+    // One panel carrying three tabs, not a stack: the rail is bounded, so the
+    // page cannot grow past the fold no matter how much context arrives.
+    expect(rail.querySelector('[data-testid="context-tabs"]')).not.toBeNull();
+    expect(within(rail).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Flags0",
+      "People0",
+      "Chat0",
+    ]);
     expect(rail.querySelector('[aria-label="Keyword flags"]')).not.toBeNull();
+    // Only the selected pane is mounted.
+    expect(rail.querySelector('[aria-label="Participants"]')).toBeNull();
+    expect(rail.querySelector('[aria-label="Chat"]')).toBeNull();
+
     // Talk time and status moved up into the full-width strip above.
     expect(rail.querySelector('[aria-label="Talk time"]')).toBeNull();
     expect(rail.querySelector('[aria-label="Bot status"]')).toBeNull();
@@ -160,19 +178,70 @@ describe("bot page", () => {
     expect(screen.getByLabelText("Meeting timeline")).toBeTruthy();
   });
 
-  it("keeps the same vitals and stepper above the post-call panel", async () => {
+  it("keeps the same vitals, stepper and tabbed rail above the post-call panel", async () => {
     await renderPage(
       meeting({
         ended: true,
         statuses: [
           { code: "done", subCode: null, updatedAt: "2026-07-30T10:30:00.000Z" },
         ],
+        participants: [
+          { participant: speaker(1, "Ada"), events: [{ action: "join", relativeTs: 0 }] },
+        ],
+        chat: [{ participant: speaker(1, "Ada"), message: "thanks all", relativeTs: 9 }],
       }),
     );
 
     expect(screen.getByTestId("meeting-vitals")).toBeTruthy();
     expect(screen.getByTestId("status-stepper")).toBeTruthy();
-    expect(screen.getByTestId("meeting-rail").querySelector('[aria-label="Keyword flags"]')).not.toBeNull();
     expect(screen.queryByLabelText("Meeting timeline")).toBeNull();
+
+    const rail = screen.getByTestId("meeting-rail");
+
+    // Post-call the axis is gone, so presence and chat live here — but behind
+    // tabs, not stacked below the keyword panel as they used to be.
+    expect(rail.querySelector('[aria-label="Keyword flags"]')).not.toBeNull();
+    expect(rail.querySelector('[aria-label="Participants"]')).toBeNull();
+
+    fireEvent.click(within(rail).getByRole("tab", { name: /People/ }));
+    expect(rail.querySelector('[aria-label="Participants"]')).not.toBeNull();
+    expect(screen.getByTestId("participant-row").textContent).toContain("Ada");
+
+    fireEvent.click(within(rail).getByRole("tab", { name: /Chat/ }));
+    expect(screen.getByTestId("chat-row").textContent).toContain("thanks all");
+    expect(rail.querySelector('[aria-label="Keyword flags"]')).toBeNull();
+  });
+
+  it("keeps keyword edits in the tabbed rail driving the timeline highlights", async () => {
+    await renderPage(
+      meeting({
+        statuses: [
+          { code: "in_call_recording", subCode: null, updatedAt: "2026-07-30T10:00:00.000Z" },
+        ],
+        utterances: [
+          {
+            id: "1-0",
+            participant: speaker(1, "Ada"),
+            text: "we ship on tuesday",
+            start: 0,
+            end: 3,
+          },
+        ],
+      }),
+    );
+
+    // No default keyword matches this line, so the flags badge starts at zero.
+    expect(screen.getByTestId("context-tab-count-flags").textContent).toBe("0");
+
+    fireEvent.change(screen.getByTestId("keyword-input"), {
+      target: { value: "tuesday" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    // One owner for the list: the badge, the hit row and the vitals count all
+    // move together off a single edit.
+    expect(screen.getByTestId("context-tab-count-flags").textContent).toBe("1");
+    expect(screen.getAllByTestId("keyword-hit")).toHaveLength(1);
+    expect(screen.getByTestId("meeting-flag-count").textContent).toContain("1");
   });
 });

@@ -30,14 +30,17 @@
  * So the bounded signals are hoisted into two full-width strips that are always
  * visible — vitals (identity, phase, talk-time share, counts) and the status
  * stepper — and the only scrolling region left is the timeline's own body.
+ *
+ * The rail then went the same way: flags, participants and chat stacked three
+ * panels deep, which is taller than a laptop viewport, so the page grew a
+ * scrollbar of its own. They are now `ContextTabs` — one bounded panel, three
+ * tabs — and the page fits the fold in both the live and post-call readings.
  */
 
 import { use, useState } from "react";
 
-import { ChatFeed } from "../../../components/ChatFeed";
-import { KeywordPanel } from "../../../components/KeywordPanel";
+import { ContextTabs } from "../../../components/ContextTabs";
 import { MeetingTimeline } from "../../../components/MeetingTimeline";
-import { ParticipantTimeline } from "../../../components/ParticipantTimeline";
 import { PostCallPanel } from "../../../components/PostCallPanel";
 import { StatusTimeline } from "../../../components/StatusTimeline";
 import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
@@ -263,7 +266,16 @@ export default function Page({
   const [keywords, setKeywords] = useState<string[]>(DEFAULT_KEYWORDS);
 
   return (
-    <main className="flex flex-col gap-4">
+    // From `lg` up the page is an INSTRUMENT, not a document: it is pinned to
+    // the viewport so the columns inside absorb whatever height is left over
+    // and nothing can push a total past the fold. `93px` is the layout's fixed
+    // chrome above and below `main` (the wrapper's `py-5` and the masthead in
+    // `layout.tsx`) — content heights are never baked in, only that constant.
+    // If it ever drifts the failure is cosmetic, not structural: the primary
+    // column and the rail both scroll inside themselves regardless.
+    // Below `lg` the columns fall back to their own `vh` heights and the page
+    // scrolls like the stacked document it becomes.
+    <main className="flex flex-col gap-4 lg:h-[calc(100dvh-93px)]">
       <MeetingVitals
         botId={botId}
         state={state}
@@ -279,13 +291,13 @@ export default function Page({
       <StatusTimeline statuses={state.statuses} />
 
       {/*
-        `items-start` rather than a fixed row height: the primary column owns the
-        height (and scrolls inside itself), while the rail keeps its natural one.
-        A stretched rail with no scrollbar would spill its contents out of a
-        fixed row on a short viewport.
+        The last row, and the elastic one: `flex-1` hands it every pixel the two
+        bounded strips above did not take, and `min-h-0` is what lets it be
+        SMALLER than its content — without it a flex child refuses to shrink and
+        the overflow lands on the page instead of inside the columns.
       */}
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-[70vh]">
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-3">
+        <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-full">
           {state.ended ? (
             <PostCallPanel state={state} botId={botId} />
           ) : (
@@ -293,29 +305,27 @@ export default function Page({
           )}
         </div>
 
+        {/*
+          One tabbed panel, not a stack. Flags / People / Chat are three
+          mutually exclusive readings of the same call, and stacking them made
+          the rail taller than the viewport — which put the bottom pane below
+          the fold and handed the page a scrollbar it must not have. Tabs keep
+          the rail bounded whatever arrives on the wire.
+
+          Both views get the same rail: during the call the axis already carries
+          presence and chat, so the tabs are the place to interrogate one stream
+          in isolation; once it ends the axis is gone and they are the only
+          place that history is still readable.
+        */}
         <div
           data-testid="meeting-rail"
-          className="flex min-w-0 flex-col gap-4"
+          className="flex min-h-0 min-w-0 flex-col"
         >
-          <KeywordPanel
-            utterances={state.utterances}
+          <ContextTabs
+            state={state}
             keywords={keywords}
             onKeywordsChange={setKeywords}
           />
-
-          {/*
-            Presence and chat are ON the axis while the meeting runs, so
-            repeating them in the rail would be duplication. Once the call is
-            over the axis is gone — the post-call column is the recording and
-            the full transcript — and these become the only place that history
-            is still readable.
-          */}
-          {state.ended ? (
-            <>
-              <ParticipantTimeline participants={state.participants} />
-              <ChatFeed chat={state.chat} />
-            </>
-          ) : null}
         </div>
       </div>
     </main>

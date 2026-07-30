@@ -111,6 +111,30 @@ describe("normalizeRealtimeEvent", () => {
 
     warn.mockRestore();
   });
+
+  it.each(["toString", "constructor", "hasOwnProperty", "__proto__"])(
+    "treats the prototype key %j as an unknown event and returns null",
+    (protoKey) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      // An otherwise-valid participant envelope: only the event name is hostile,
+      // so nothing but the dispatch lookup can reject it.
+      const body = {
+        ...participantJoin,
+        event: protoKey,
+      };
+
+      let event: unknown;
+      expect(() => {
+        event = normalizeRealtimeEvent(body);
+      }).not.toThrow();
+
+      expect(event).toBeNull();
+      expect(warn).toHaveBeenCalled();
+
+      warn.mockRestore();
+    },
+  );
 });
 
 describe("normalizeStatusEvent", () => {

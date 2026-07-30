@@ -79,6 +79,9 @@ const participantSchema = z
   })
   .passthrough();
 
+// Recall also sends a sibling `absolute` ISO-8601 string; it is deliberately
+// left unvalidated (carried through by `.passthrough()`) because normalized
+// real-time timestamps are relative-only.
 const relativeTimestampSchema = z.object({ relative: z.number() }).passthrough();
 
 const wordSchema = z
@@ -218,7 +221,11 @@ export function normalizeRealtimeEvent(body: unknown): MeetingEvent | null {
     };
   }
 
-  if (eventName in PARTICIPANT_ACTIONS) {
+  // `Object.hasOwn`, never `in`: the event name is attacker-controlled webhook
+  // input, and `in` would match inherited prototype keys ("toString",
+  // "constructor", …), yielding an `action` that is a function rather than one
+  // of the three literals.
+  if (Object.hasOwn(PARTICIPANT_ACTIONS, eventName)) {
     const action = PARTICIPANT_ACTIONS[eventName as keyof typeof PARTICIPANT_ACTIONS];
     const parsed = participantEventSchema.safeParse(body);
     if (!parsed.success) {

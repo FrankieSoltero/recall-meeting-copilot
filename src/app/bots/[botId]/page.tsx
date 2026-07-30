@@ -104,6 +104,7 @@ export default function Page({
           <TalkTimeMeter
             talkTimeSeconds={state.talkTimeSeconds}
             participants={state.participants}
+            utterances={state.utterances}
           />
           <ParticipantTimeline participants={state.participants} />
           <ChatFeed chat={state.chat} />

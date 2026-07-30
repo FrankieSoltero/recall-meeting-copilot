@@ -55,3 +55,6 @@ fixtures/raw/captured.*
 
 # Agent execution workspace — never committed
 .soltero/
+
+# Session handoff notes — reference private material and live endpoint ids
+HANDOFF.md

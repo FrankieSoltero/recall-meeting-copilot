@@ -19,8 +19,12 @@
   }
 }
 
+/*
+  No `font-family` here on purpose: it would override the Geist fonts loaded in
+  `layout.tsx` and wire into `--font-sans` / `--font-mono` above, making one of
+  the two loaded font families dead weight on every page load.
+*/
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

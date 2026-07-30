@@ -24,8 +24,16 @@ const REPLAY_ID_PREFIX = "replay-";
 /** Transcript downloads are per-request pre-signed URLs; never cache them. */
 export const dynamic = "force-dynamic";
 
+/**
+ * `dynamic` governs Next's own render cache; this header governs everyone
+ * downstream. The body is a full meeting transcript served over an
+ * unauthenticated surface, so no browser, proxy or CDN may retain it. Matches
+ * the SSE route.
+ */
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
 function notFound(): Response {
-  return Response.json({ error: "not_found" }, { status: 404 });
+  return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
 }
 
 /**
@@ -79,7 +87,7 @@ export async function GET(
     }
 
     const payload = (await download.json()) as unknown;
-    return Response.json(payload);
+    return Response.json(payload, { headers: NO_STORE });
   } catch (cause) {
     console.warn(
       `[api/bots/:botId/transcript] download failed for bot ${botId}`,

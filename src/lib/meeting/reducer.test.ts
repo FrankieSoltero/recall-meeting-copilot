@@ -422,6 +422,19 @@ describe("reduce — purity", () => {
     },
   );
 
+  it("returns the state unchanged for an unrecognized event kind", () => {
+    // Reachable via `POST /api/replay` on a hand-authored session file: an
+    // object that parses as JSON but carries a `kind` outside the union. The
+    // reducer must never fall off the end of the switch and return `undefined`,
+    // which would poison every subsequent fold.
+    const seeded = reduce(initialState, participantEvent("join", alice, 0));
+    const bogus = { kind: "not_a_real_kind", botId: BOT_ID } as unknown as MeetingEvent;
+
+    const after = reduce(seeded, bogus);
+
+    expect(after).toBe(seeded);
+  });
+
   it("does not share mutable sub-objects with the previous state", () => {
     const before = reduce(initialState, participantEvent("join", alice, 0));
     const after = reduce(before, participantEvent("leave", alice, 1));

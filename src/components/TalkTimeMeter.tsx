@@ -8,12 +8,28 @@
  * rounding, because three speakers at a third each must read 34/33/33 — not
  * 33/33/33, which visibly loses a percent and makes the meter look broken.
  *
- * The row set is driven by `participants`, not by the keys of
- * `talkTimeSeconds`: someone who has joined but never spoken still deserves a
- * row (at 0%), which is exactly the signal a facilitator wants.
+ * The row set is the UNION of `participants` and the keys of `talkTimeSeconds`,
+ * because neither source alone is complete:
+ *
+ *  - `participants` is populated only from `participant_events.join`/`leave`, so
+ *    a speaker whose join was never delivered (bot admitted after they joined, or
+ *    a dropped webhook) would otherwise vanish from the headline feature despite
+ *    having accrued talk time.
+ *  - `talkTimeSeconds` only ever gains a key once someone speaks, so a
+ *    participant who joined and stayed silent still deserves a row (at 0%),
+ *    which is exactly the signal a facilitator wants.
+ *
+ * A talk-time-only speaker's display identity is recovered from `utterances`
+ * (the transcript necessarily carries the participant that produced it); if even
+ * that is unavailable, the row degrades to a `Speaker <id>` label rather than
+ * being dropped.
  */
 
-import type { MeetingState, ParticipantActivity } from "../lib/meeting/types";
+import type {
+  MeetingState,
+  ParticipantActivity,
+  Utterance,
+} from "../lib/meeting/types";
 import type { Participant } from "../lib/recall/events";
 
 export type TalkTimeMeterProps = {
@@ -21,6 +37,12 @@ export type TalkTimeMeterProps = {
   talkTimeSeconds: MeetingState["talkTimeSeconds"];
   /** Everyone seen in the meeting, including silent participants. */
   participants: ParticipantActivity[];
+  /**
+   * Final transcript segments, used only to recover the display identity of a
+   * speaker who has talk time but no participant record. Optional: omitting it
+   * costs a name, never a row.
+   */
+  utterances?: Utterance[];
 };
 
 /** Display name for a participant; platforms omit the name surprisingly often. */
@@ -37,17 +59,46 @@ function safeSeconds(value: number | undefined): number {
 type Share = { participant: Participant; seconds: number; percent: number };
 
 /**
+ * Recovers a display identity for a speaker id that has no participant record,
+ * preferring the participant carried by that speaker's own transcript segments.
+ * Falls back to a nameless participant, which `speakerName` renders as
+ * `Speaker <id>`.
+ */
+function identify(id: number, utterances: Utterance[]): Participant {
+  const spoken = utterances.find(
+    (utterance) => utterance.participant.id === id,
+  );
+
+  return spoken?.participant ?? { id, name: null, isHost: false };
+}
+
+/**
  * Integer percentage shares that always sum to exactly 100 (or all-zero when
  * nobody has spoken yet, which is the only honest answer to 0/0).
  */
 function computeShares(
   participants: ParticipantActivity[],
   talkTimeSeconds: MeetingState["talkTimeSeconds"],
+  utterances: Utterance[],
 ): Share[] {
   const rows = participants.map((activity) => ({
     participant: activity.participant,
     seconds: safeSeconds(talkTimeSeconds[activity.participant.id]),
   }));
+
+  // Anyone with accrued talk time but no participant record: keep them.
+  const seen = new Set(rows.map((row) => row.participant.id));
+
+  for (const key of Object.keys(talkTimeSeconds)) {
+    const id = Number(key);
+    if (!Number.isFinite(id) || seen.has(id)) continue;
+
+    seen.add(id);
+    rows.push({
+      participant: identify(id, utterances),
+      seconds: safeSeconds(talkTimeSeconds[id]),
+    });
+  }
 
   const total = rows.reduce((sum, row) => sum + row.seconds, 0);
 
@@ -81,8 +132,12 @@ function formatDuration(seconds: number): string {
   return `${minutes}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export function TalkTimeMeter({ talkTimeSeconds, participants }: TalkTimeMeterProps) {
-  const shares = computeShares(participants, talkTimeSeconds);
+export function TalkTimeMeter({
+  talkTimeSeconds,
+  participants,
+  utterances = [],
+}: TalkTimeMeterProps) {
+  const shares = computeShares(participants, talkTimeSeconds, utterances);
   // Loudest first: the meter's whole job is to surface imbalance at a glance.
   const ordered = [...shares].sort((a, b) => b.seconds - a.seconds);
 

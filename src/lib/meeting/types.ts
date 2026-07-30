@@ -39,7 +39,11 @@ export type ChatMessage = {
   relativeTs: number;
 };
 
-/** One bot status change, in arrival order. */
+/**
+ * One bot status change. The `statuses` list is kept sorted by `updatedAt`
+ * ascending, NOT in arrival order: Recall does not deliver these
+ * chronologically (see `reducer.withStatusEntry`).
+ */
 export type StatusEntry = {
   code: string;
   subCode: string | null;
@@ -69,8 +73,17 @@ export type MeetingState = {
   ended: boolean;
 };
 
-/** The empty meeting — the reduce seed on both server and client. */
-export const initialState: MeetingState = {
+/**
+ * The empty meeting — the reduce seed on both server and client.
+ *
+ * Frozen because this single object is shared by every session on the server:
+ * an accidental in-place write would leak one meeting's state into all the
+ * others. The reducer is already copy-on-write, so the freeze is a guard rail
+ * that turns such a bug into an immediate throw instead of silent corruption.
+ * (Shallow by design — the nested collections it seeds are replaced, never
+ * mutated, by the reducer.)
+ */
+export const initialState: MeetingState = Object.freeze({
   botId: null,
   statuses: [],
   utterances: [],
@@ -79,4 +92,4 @@ export const initialState: MeetingState = {
   chat: [],
   talkTimeSeconds: {},
   ended: false,
-};
+});

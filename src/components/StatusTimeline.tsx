@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * Bot status timeline: every status change in arrival order, each translated
- * into a human hint, plus the banners for the states an operator has to act on.
+ * Bot status timeline: every status change ordered by `updatedAt` (Recall does
+ * not deliver them chronologically — see `reducer.withStatusEntry`), each
+ * translated into a human hint, plus the banners for the states an operator has
+ * to act on.
  *
  * Recall's status codes are operator-hostile on their own (`in_waiting_room`
  * reads as informational when it actually means "your bot is stuck outside"), so
@@ -50,6 +52,22 @@ const BANNER_SEVERITY: Record<string, "error" | "warning"> = {
  */
 const STICKY_BANNER_CODES = new Set(["fatal", "recording_permission_denied"]);
 
+/**
+ * Safe lookups into the plain-object maps above.
+ *
+ * `entry.code` is webhook-derived input, and a bare `MAP[code]` would resolve
+ * inherited prototype keys — `constructor` or `toString` would yield a FUNCTION
+ * where a string is expected, which React throws on when rendered. Mirrors the
+ * `Object.hasOwn` discipline already applied in `src/lib/recall/events.ts`.
+ */
+function hintFor(code: string): string | undefined {
+  return Object.hasOwn(STATUS_HINTS, code) ? STATUS_HINTS[code] : undefined;
+}
+
+function severityFor(code: string): "error" | "warning" | undefined {
+  return Object.hasOwn(BANNER_SEVERITY, code) ? BANNER_SEVERITY[code] : undefined;
+}
+
 const SEVERITY_STYLES: Record<"error" | "warning", string> = {
   error:
     "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100",
@@ -86,7 +104,7 @@ function bannersFor(statuses: StatusEntry[]): StatusEntry[] {
   const latest = statuses[statuses.length - 1];
 
   return statuses.filter((entry, index) => {
-    if (BANNER_SEVERITY[entry.code] === undefined) return false;
+    if (severityFor(entry.code) === undefined) return false;
 
     // Sticky codes: keep only the most recent occurrence so a flapping status
     // cannot stack duplicate banners.
@@ -101,8 +119,8 @@ function bannersFor(statuses: StatusEntry[]): StatusEntry[] {
 }
 
 function StatusBanner({ entry }: { entry: StatusEntry }) {
-  const severity = BANNER_SEVERITY[entry.code] ?? "warning";
-  const hint = STATUS_HINTS[entry.code];
+  const severity = severityFor(entry.code) ?? "warning";
+  const hint = hintFor(entry.code);
 
   return (
     <div
@@ -153,7 +171,8 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
             {statuses.map((entry, index) => (
               <li
                 // Recall can redeliver the same (code, timestamp) pair, so the
-                // index is part of the key: arrival order is the identity here.
+                // index is part of the key: position in the ordered list is the
+                // only thing that distinguishes two otherwise identical entries.
                 key={`${entry.code}-${entry.updatedAt}-${index}`}
                 data-testid="status-entry"
                 data-code={entry.code}
@@ -174,7 +193,7 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
                   {formatClockTime(entry.updatedAt)}
                 </time>
                 <span className="basis-full text-zinc-600 dark:text-zinc-300">
-                  {STATUS_HINTS[entry.code] ?? ""}
+                  {hintFor(entry.code) ?? ""}
                 </span>
               </li>
             ))}

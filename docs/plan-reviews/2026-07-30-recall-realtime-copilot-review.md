@@ -118,7 +118,13 @@ bearer token on `GET /api/bots`. Docs directory standardized to lowercase
 `docs/` (flagged default).
 
 **Fix round 2 → plan rev 3:** 20 tasks (env module split from scaffold;
-[continued below]
+publication split out with 5 pre-publication gates + irreversibility/rotation
+note); dependency table corrected (Task 18 depends on 10–17 and lists every
+file it may touch); component/route/action/page test files added for every
+behavior row; `subscriberCount`, `BotFormState`/`useActionState` signature,
+`already_running` returns botId, `HEARTBEAT_MS` exported + tested; Task 18
+teardown + abort path; all amendments declared in a numbered deviation block
+written into the spec by Task 19.
 
 ---
 
@@ -150,14 +156,3 @@ counts; publish command pinned as `gh repo create <owner>/recall-meeting-copilot
 --public` (name proposed — confirm); gate 3 grep scoped to exclude
 `.env.example`; per-bot read-route exposure justified via the EventSource
 header constraint and named in README limitations.
-
----
-
-**Fix round 2 → plan rev 3 (continued):** 20 tasks (env module split from scaffold;
-publication split out with 5 pre-publication gates + irreversibility/rotation
-note); dependency table corrected (Task 18 depends on 10–17 and lists every
-file it may touch); component/route/action/page test files added for every
-behavior row; `subscriberCount`, `BotFormState`/`useActionState` signature,
-`already_running` returns botId, `HEARTBEAT_MS` exported + tested; Task 18
-teardown + abort path; all amendments declared in a numbered deviation block
-written into the spec by Task 19.

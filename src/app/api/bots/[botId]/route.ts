@@ -33,6 +33,13 @@ const NO_MEDIA = { videoUrl: null, transcriptUrl: null } as const;
 /** Reading in-memory session state must never be served from a cache. */
 export const dynamic = "force-dynamic";
 
+/**
+ * `dynamic` governs Next's own render cache; this header governs everyone
+ * downstream. The body carries live transcript PII over an unauthenticated
+ * surface, so no browser, proxy or CDN may retain it. Matches the SSE route.
+ */
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
 type Media = { videoUrl: string | null; transcriptUrl: string | null };
 
 /**
@@ -69,10 +76,10 @@ export async function GET(
 
   const state = getState(botId);
   if (state === null) {
-    return Response.json({ error: "not_found" }, { status: 404 });
+    return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
   }
 
   const media = await resolveMedia(botId, state.ended);
 
-  return Response.json({ state, media });
+  return Response.json({ state, media }, { headers: NO_STORE });
 }

@@ -98,6 +98,44 @@ describe("TalkTimeMeter", () => {
     expect(screen.getByText("Speaker 42")).toBeTruthy();
   });
 
+  it("renders a speaker who has talk time but no join event, named from utterances", () => {
+    // The bot was admitted after Carol joined, so no `participant_events.join`
+    // ever arrived for her — but she has spoken, so the transcript knows her.
+    render(
+      <TalkTimeMeter
+        talkTimeSeconds={{ 1: 60, 7: 40 }}
+        participants={[activity(1, "Ada")]}
+        utterances={[
+          {
+            id: "7-0",
+            participant: { id: 7, name: "Carol", isHost: false },
+            text: "hello",
+            start: 0,
+            end: 40,
+          },
+        ]}
+      />,
+    );
+
+    const rows = screen.getAllByTestId("talk-time-row");
+    const carol = rows.find((row) => row.getAttribute("data-participant-id") === "7");
+
+    expect(rows).toHaveLength(2);
+    expect(carol).toBeTruthy();
+    expect(carol?.getAttribute("data-percent")).toBe("40");
+    expect(screen.getByText("Carol")).toBeTruthy();
+  });
+
+  it("still renders a talk-time-only speaker when no utterance identifies them", () => {
+    const { container } = render(
+      <TalkTimeMeter talkTimeSeconds={{ 1: 50, 9: 50 }} participants={[activity(1, "Ada")]} />,
+    );
+
+    expect(screen.getAllByTestId("talk-time-row")).toHaveLength(2);
+    expect(screen.getByText("Speaker 9")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/NaN/);
+  });
+
   it("shows an empty state when nobody has joined yet", () => {
     render(<TalkTimeMeter talkTimeSeconds={{}} participants={[]} />);
 

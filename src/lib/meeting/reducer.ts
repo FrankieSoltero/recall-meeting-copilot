@@ -190,5 +190,13 @@ export function reduce(state: MeetingState, event: MeetingEvent): MeetingState {
         ended: state.ended || TERMINAL_STATUS_CODES.has(event.code),
       };
     }
+
+    // Unreachable for a well-typed `MeetingEvent`, but reachable at runtime: a
+    // hand-authored session file replayed through `POST /api/replay` can carry a
+    // `kind` outside the union. Falling off the end of the switch would return
+    // `undefined` and poison every subsequent fold, so an unknown event is
+    // ignored instead.
+    default:
+      return state;
   }
 }

@@ -10,6 +10,9 @@
 
 import { use } from "react";
 
+import { ChatFeed } from "../../../components/ChatFeed";
+import { ParticipantTimeline } from "../../../components/ParticipantTimeline";
+import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
 import { TranscriptPane } from "../../../components/TranscriptPane";
 import { DEFAULT_KEYWORDS } from "../../../lib/insights/keywords";
 import { useMeeting } from "../../../lib/meeting/use-meeting";
@@ -53,12 +56,28 @@ export default function Page({
         <ConnectionIndicator connected={connected} />
       </div>
 
-      <div className="h-[70vh]">
-        <TranscriptPane
-          utterances={state.utterances}
-          partial={state.partial}
-          keywords={DEFAULT_KEYWORDS}
-        />
+      {/*
+        Transcript is the primary stream and keeps the tall column; the passive
+        panes stack alongside it on wide screens and fall under it on narrow
+        ones, where a side rail would squeeze the transcript unreadably.
+      */}
+      <div className="grid gap-4 lg:h-[70vh] lg:grid-cols-3">
+        <div className="h-[60vh] min-h-0 lg:col-span-2 lg:h-full">
+          <TranscriptPane
+            utterances={state.utterances}
+            partial={state.partial}
+            keywords={DEFAULT_KEYWORDS}
+          />
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto">
+          <TalkTimeMeter
+            talkTimeSeconds={state.talkTimeSeconds}
+            participants={state.participants}
+          />
+          <ParticipantTimeline participants={state.participants} />
+          <ChatFeed chat={state.chat} />
+        </div>
       </div>
     </main>
   );

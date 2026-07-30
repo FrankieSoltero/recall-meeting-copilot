@@ -1,0 +1,14 @@
+# Interview source material — never commit
+DXE Technical Interview.pdf
+
+# Secrets
+.env
+
+# Runtime session artifacts
+sessions/
+
+# Captured raw fixtures (may contain meeting audio/transcripts)
+fixtures/raw/captured.*
+
+# Agent execution workspace — never committed
+.soltero/

@@ -9,32 +9,13 @@
  * detail this pane exists to make visible.
  */
 
+import { formatTimestamp, speakerName } from "../lib/meeting/format";
 import type { ParticipantActivity } from "../lib/meeting/types";
-import type { Participant } from "../lib/recall/events";
 
 export type ParticipantTimelineProps = {
   /** Everyone seen in the meeting, with their join/leave events. */
   participants: ParticipantActivity[];
 };
-
-/**
- * Formats seconds-from-recording-start as `m:ss`.
- *
- * Minutes are intentionally not wrapped at 60 — a 75-minute meeting reads
- * `75:04` rather than restarting, which is what a meeting timeline wants.
- */
-function formatTimestamp(seconds: number): string {
-  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-  const minutes = Math.floor(total / 60);
-
-  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
-}
-
-/** Display name for a participant; platforms omit the name surprisingly often. */
-function speakerName(participant: Participant): string {
-  const name = participant.name?.trim();
-  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
-}
 
 export function ParticipantTimeline({ participants }: ParticipantTimelineProps) {
   return (

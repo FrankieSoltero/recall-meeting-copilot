@@ -79,23 +79,37 @@ describe("formatDuration", () => {
 
 describe("speakerName", () => {
   it("returns the participant name", () => {
-    expect(speakerName({ name: "Ada Lovelace" })).toBe("Ada Lovelace");
+    expect(speakerName({ id: 1, name: "Ada Lovelace" })).toBe("Ada Lovelace");
   });
 
-  it("falls back when the name is null", () => {
-    expect(speakerName({ name: null })).toBe("Unknown speaker");
+  it("falls back to the participant id when the name is null", () => {
+    // Recall genuinely sends `name: null` (dial-in callers, bots, participants
+    // seen before the roster synced). The id is the only identity we have, so
+    // it is what the label carries — a shared "Unknown speaker" would merge
+    // distinct people into one apparent speaker.
+    expect(speakerName({ id: 42, name: null })).toBe("Speaker 42");
   });
 
   it("falls back when the name is empty", () => {
-    expect(speakerName({ name: "" })).toBe("Unknown speaker");
+    expect(speakerName({ id: 7, name: "" })).toBe("Speaker 7");
   });
 
   it("falls back when the name is whitespace only", () => {
-    expect(speakerName({ name: "   " })).toBe("Unknown speaker");
+    expect(speakerName({ id: 3, name: "   " })).toBe("Speaker 3");
+  });
+
+  it("keeps two nameless participants distinguishable", () => {
+    // The load-bearing property: nameless is common, and two nameless
+    // participants must never collapse into the same on-screen identity.
+    expect(speakerName({ id: 1, name: null })).not.toBe(
+      speakerName({ id: 2, name: null }),
+    );
   });
 
   it("trims surrounding whitespace off a real name", () => {
-    expect(speakerName({ name: "  Grace Hopper  " })).toBe("Grace Hopper");
+    expect(speakerName({ id: 9, name: "  Grace Hopper  " })).toBe(
+      "Grace Hopper",
+    );
   });
 
   it("accepts a full Participant, not just a bare name holder", () => {

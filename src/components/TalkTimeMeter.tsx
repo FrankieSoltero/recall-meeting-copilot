@@ -25,6 +25,7 @@
  * being dropped.
  */
 
+import { formatDuration, speakerName } from "../lib/meeting/format";
 import type {
   MeetingState,
   ParticipantActivity,
@@ -44,12 +45,6 @@ export type TalkTimeMeterProps = {
    */
   utterances?: Utterance[];
 };
-
-/** Display name for a participant; platforms omit the name surprisingly often. */
-function speakerName(participant: Participant): string {
-  const name = participant.name?.trim();
-  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
-}
 
 /** Coerces a possibly missing / non-finite duration to a safe, non-negative one. */
 function safeSeconds(value: number | undefined): number {
@@ -122,14 +117,6 @@ function computeShares(
   }
 
   return rows.map((row, index) => ({ ...row, percent: percents[index] }));
-}
-
-/** Formats speaking time as `m:ss`, for the secondary label on each bar. */
-function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(safeSeconds(seconds)));
-  const minutes = Math.floor(total / 60);
-
-  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
 }
 
 export function TalkTimeMeter({

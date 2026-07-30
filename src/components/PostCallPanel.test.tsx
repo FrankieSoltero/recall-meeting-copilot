@@ -222,4 +222,35 @@ describe("PostCallPanel", () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("floors a transcript timecode but rounds a talk-time total", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 32.6s means two different things in this panel, and the two must render
+    // differently: the utterance *started* at 0:32 (a moment — floored, and
+    // identical to what the live transcript shows), while the speaker
+    // accumulated 0:33 of speech (a quantity — rounded). A single local helper
+    // used to serve both call sites, which made one of them lie.
+    render(
+      <PostCallPanel
+        state={{
+          ...initialState,
+          ended: true,
+          utterances: [utterance(ADA, "fractional timing", 32.6, 40)],
+          talkTimeSeconds: { 1: 32.6 },
+        }}
+        botId="replay-2"
+      />,
+    );
+
+    expect(screen.getByTestId("transcript-group").textContent).toContain(
+      "0:32",
+    );
+    expect(screen.getByTestId("speaker-stat").textContent).toContain("0:33");
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+  });
 });

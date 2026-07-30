@@ -17,8 +17,8 @@
 import { useMemo, useState } from "react";
 
 import { matchKeywords } from "../lib/insights/keywords";
+import { speakerName } from "../lib/meeting/format";
 import type { Utterance } from "../lib/meeting/types";
-import type { Participant } from "../lib/recall/events";
 
 export type KeywordPanelProps = {
   /** Finalized utterances, oldest first. */
@@ -34,12 +34,6 @@ type KeywordHit = {
   keyword: string;
   utterance: Utterance;
 };
-
-/** Display name for a participant; platforms omit the name surprisingly often. */
-function speakerName(participant: Participant): string {
-  const name = participant.name?.trim();
-  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
-}
 
 /**
  * Flattens utterances into one row per matched keyword.

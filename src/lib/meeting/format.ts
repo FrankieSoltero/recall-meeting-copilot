@@ -59,9 +59,18 @@ export function formatDuration(seconds: number): string {
  * Display name for a participant; meeting platforms omit the name surprisingly
  * often (dial-in callers, bots, participants who joined before the roster
  * synced), so the fallback is a normal path rather than an error path.
+ *
+ * The fallback is `Speaker <id>`, NOT a shared "Unknown speaker": the id is the
+ * only identity a nameless participant has, and two nameless participants in
+ * the same meeting must stay distinguishable. A shared label would silently
+ * merge them into one apparent speaker across the transcript, the talk-time
+ * meter and the timeline — losing information the transport did deliver.
  */
-export function speakerName(participant: { name: string | null }): string {
+export function speakerName(participant: {
+  id: number;
+  name: string | null;
+}): string {
   const name = participant.name?.trim();
 
-  return name !== undefined && name !== "" ? name : "Unknown speaker";
+  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
 }

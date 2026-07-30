@@ -19,6 +19,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
+import {
+  formatDuration,
+  formatTimestamp,
+  speakerName,
+} from "../lib/meeting/format";
 import type { MeetingState, Utterance } from "../lib/meeting/types";
 import type { Participant } from "../lib/recall/events";
 
@@ -90,18 +95,6 @@ type TranscriptDownload = z.infer<typeof transcriptDownloadSchema>;
 /* -------------------------------------------------------------------------- */
 /* Pure helpers                                                               */
 /* -------------------------------------------------------------------------- */
-
-/** Display name for a participant; platforms omit the name surprisingly often. */
-function speakerName(participant: Participant): string {
-  const name = participant.name?.trim();
-  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
-}
-
-/** Formats seconds-from-recording-start (or a duration) as `m:ss`. */
-function formatDuration(seconds: number): string {
-  const total = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
 
 /**
  * Accepts a media URL only if it is https.
@@ -211,11 +204,14 @@ function groupDownload(download: TranscriptDownload): TranscriptGroup[] {
 
     const id = entry.participant?.id;
     const name = entry.participant?.name?.trim();
+    // The download's participant is looser than a `Participant` — the id itself
+    // may be missing — so the shared helper is used wherever an id exists, and
+    // only the genuinely unidentifiable block falls through to a generic label.
     const speaker =
-      name !== undefined && name !== ""
-        ? name
-        : typeof id === "number"
-          ? `Speaker ${id}`
+      typeof id === "number"
+        ? speakerName({ id, name: entry.participant?.name ?? null })
+        : name !== undefined && name !== ""
+          ? name
           : "Unknown speaker";
 
     return [
@@ -473,7 +469,13 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
                     </span>
                     {group.start === null ? null : (
                       <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
-                        {formatDuration(group.start)}
+                        {/* A transcript timecode is a MOMENT, so it floors —
+                            the same block must read identically here and in the
+                            live panes. The speaker stats above are measured
+                            QUANTITIES and use `formatDuration`, which rounds.
+                            One local helper used to serve both, and rounding a
+                            moment is the bug that produced. */}
+                        {formatTimestamp(group.start)}
                       </span>
                     )}
                   </div>

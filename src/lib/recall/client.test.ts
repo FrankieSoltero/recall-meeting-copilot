@@ -251,18 +251,22 @@ describe("TRANSCRIPT_PROVIDER", () => {
   it("is the single source of truth for the transcript provider", () => {
     // Pins the exact wire shape. Live-verified: without `mode`, Recall buffers
     // ~130s of speech into one `transcript.data` and emits no partials at all,
-    // so the real-time pane stays empty for minutes.
+    // so the real-time pane stays empty for minutes. Live-verified too: in
+    // low-latency mode Recall 400s unless `language_code` is present.
     expect(TRANSCRIPT_PROVIDER).toEqual({
-      recallai_streaming: { mode: "prioritize_low_latency" },
+      recallai_streaming: {
+        mode: "prioritize_low_latency",
+        language_code: "en",
+      },
     });
   });
 
-  it("requests low-latency streaming and leaves language_code to Recall", () => {
+  it("requests low-latency streaming with the English language_code it requires", () => {
     expect(TRANSCRIPT_PROVIDER.recallai_streaming.mode).toBe(
       "prioritize_low_latency",
     );
-    expect(
-      Object.keys(TRANSCRIPT_PROVIDER.recallai_streaming),
-    ).not.toContain("language_code");
+    // Recall's enum accepts "en" only — "en-US" and "english" are rejected as
+    // invalid choices, so this value is load-bearing, not cosmetic.
+    expect(TRANSCRIPT_PROVIDER.recallai_streaming.language_code).toBe("en");
   });
 });

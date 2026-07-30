@@ -23,16 +23,26 @@ import { getEnv } from "../env";
  * changes this constant only. Tests reference it rather than the literal, so a
  * swap requires no test edits.
  *
- * `mode` is NOT optional in practice. Live-verified against a real meeting: with
- * no options (`{ recallai_streaming: {} }`) Recall buffered 130 seconds of
- * speech into a SINGLE `transcript.data` event of 126 words and emitted ZERO
- * `transcript.partial_data` events — the real-time pane stayed empty for over
- * two minutes and then dumped one block. `prioritize_low_latency` makes Recall
- * emit granular finals plus live partials, which is what the transcript pane
- * renders. `language_code` is deliberately omitted so Recall auto-detects.
+ * Both fields are load-bearing, each confirmed against the live API:
+ *
+ *  - `mode` is NOT optional in practice. With no options
+ *    (`{ recallai_streaming: {} }`) Recall buffered 130 seconds of speech into a
+ *    SINGLE `transcript.data` event of 126 words and emitted ZERO
+ *    `transcript.partial_data` events — the real-time pane stayed empty for over
+ *    two minutes and then dumped one block. `prioritize_low_latency` makes
+ *    Recall emit granular finals plus live partials, which is what the
+ *    transcript pane renders.
+ *  - `language_code` is REQUIRED once low-latency mode is set. Omitting it makes
+ *    Recall reject create-bot with HTTP 400 and
+ *    `"language_code other than english is not supported in low latency mode"`.
+ *    The accepted enum value is exactly `"en"`; probing the validator showed
+ *    `"en-US"` and `"english"` both come back as `is not a valid choice`.
  */
 export const TRANSCRIPT_PROVIDER = {
-  recallai_streaming: { mode: "prioritize_low_latency" },
+  recallai_streaming: {
+    mode: "prioritize_low_latency",
+    language_code: "en",
+  },
 } as const;
 
 /** Display name Recall shows for the bot in the meeting participant list. */

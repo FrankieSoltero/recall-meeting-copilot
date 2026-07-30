@@ -1,22 +1,126 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   REBRAND SEAM — this block is the entire visual identity of the app.
+
+   Every colour the UI paints resolves to one of the custom properties below.
+   Components never name a hex value, so restyling the whole product means
+   editing this block and nothing else. Three groups, in order:
+
+     1. SURFACE   — page, panel, text, and line colours (bg, panel, ink,
+                    ink-2, grid, edge). The chrome everything sits on.
+     2. SPEAKERS  — the per-participant identity colours (speaker-1..3),
+                    assigned by `src/lib/meeting/speaker-color.ts`. Adding a
+                    fourth means adding a token here and widening that module.
+     3. SEMANTIC  — meaning-carrying colours (flag, live). These say something
+                    about state, so they must stay distinguishable from the
+                    speaker colours rather than being drawn from the same pool.
+
+   Each group is declared twice: light values on `:root`, dark values under
+   `prefers-color-scheme: dark`. The `@theme inline` block below is the only
+   place these are handed to Tailwind; it maps them to `--color-*` so utilities
+   like `bg-panel` / `text-ink` / `border-grid` exist.
+
+   Palette: "Signal" — a dense telemetry look built around one shared time axis.
+   ========================================================================== */
+
 :root {
+  /* --- 1. Surface --------------------------------------------------------- */
+  --bg: #f5f7fa;
+  --panel: #ffffff;
+  --ink: #0e1116;
+  --ink-2: #5a6472;
+  --grid: #e1e6ed;
+  --edge: #d8dee7;
+
+  /* --- 2. Speakers -------------------------------------------------------- */
+  --speaker-1: #4c5fd7;
+  --speaker-2: #0e8f7e;
+  --speaker-3: #c8791a;
+
+  /* --- 3. Semantic -------------------------------------------------------- */
+  --flag: #d4453b;
+  --live: #0e8f7e;
+
+  /*
+    Legacy contract, still consumed by `body` below and by components that have
+    not been migrated to the Signal tokens yet. Held at their pre-Signal values
+    on purpose: this step adds the palette without restyling anything. The step
+    that migrates the components repoints these at `var(--bg)` / `var(--ink)`.
+  */
   --background: #ffffff;
   --foreground: #171717;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* --- 1. Surface ------------------------------------------------------- */
+    --bg: #0c0e12;
+    --panel: #14171d;
+    --ink: #e7eaef;
+    --ink-2: #8b94a3;
+    --grid: #232833;
+    --edge: #252b36;
+
+    /* --- 2. Speakers ------------------------------------------------------ */
+    --speaker-1: #7c8cf0;
+    --speaker-2: #3fbfa8;
+    --speaker-3: #e0a055;
+
+    /* --- 3. Semantic ------------------------------------------------------ */
+    --flag: #f0736a;
+    --live: #3fbfa8;
+
+    /* Legacy contract — see the note on `:root`. */
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+/*
+  `inline` matters here: it forwards the `var()` references rather than copying
+  their values, so a single set of custom properties keeps driving both themes.
+*/
 @theme inline {
+  /* Surface */
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-edge: var(--edge);
+
+  /* Speakers */
+  --color-speaker-1: var(--speaker-1);
+  --color-speaker-2: var(--speaker-2);
+  --color-speaker-3: var(--speaker-3);
+
+  /* Semantic */
+  --color-flag: var(--flag);
+  --color-live: var(--live);
+  --color-ok: var(--live);
+
+  /* Legacy contract */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+  Tailwind only emits the theme variables it can see a utility class using, and
+  the speaker tokens are addressed by NAME from TypeScript
+  (`speakerColorVar()` in `src/lib/meeting/speaker-color.ts` returns
+  `var(--color-speaker-N)` for an inline style), which the scanner cannot see.
+  Declaring them here as well guarantees they resolve at paint time regardless
+  of which utilities happen to survive tree-shaking. Values still come from the
+  single source of truth above, so dark mode keeps working.
+*/
+:root {
+  --color-speaker-1: var(--speaker-1);
+  --color-speaker-2: var(--speaker-2);
+  --color-speaker-3: var(--speaker-3);
 }
 
 /*

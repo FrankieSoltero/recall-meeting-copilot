@@ -61,7 +61,8 @@ defects that a fully green mocked test suite could not — see
 1. **Clone and install**
 
    ```bash
-   git clone <this repo> && cd recall_tech
+   git clone https://github.com/FrankieSoltero/recall-meeting-copilot.git
+   cd recall-meeting-copilot
    npm install
    ```
 

@@ -153,6 +153,48 @@ describe("StatusTimeline", () => {
     expect(stepper.className).not.toContain("overflow-y");
   });
 
+  // The stepper shares the vitals panel's full width, so a fixed-width rule
+  // packed every step against the left edge and left half the row empty. The
+  // rules take the slack instead — and keep a floor, so an overflowing history
+  // scrolls the strip rather than collapsing the connectors to nothing.
+  it("spreads the steps across the row with elastic connector rules", () => {
+    render(<StatusTimeline statuses={HAPPY_PATH} />);
+
+    const connectors = screen.getAllByTestId("status-connector");
+
+    // One rule between steps — the first step opens the row without one.
+    expect(connectors).toHaveLength(screen.getAllByTestId("status-entry").length - 1);
+
+    for (const rule of connectors) {
+      expect(rule.className).toContain("flex-1");
+      expect(rule.className).toContain("min-w-4");
+      expect(rule.className).not.toMatch(/\bw-5\b/);
+    }
+
+    // The steps themselves never shrink: they hold their intrinsic width and
+    // the strip's own `overflow-x-auto` takes over once they stop fitting.
+    for (const entry of screen.getAllByTestId("status-entry")) {
+      expect(entry.className).toContain("shrink-0");
+    }
+    // Only the steps that carry a rule grow, so the row stays left-anchored.
+    expect(screen.getAllByTestId("status-entry").slice(1).every((entry) =>
+      entry.className.includes("grow"),
+    )).toBe(true);
+  });
+
+  // Folded into the vitals panel: one card, two rows, separated by a hairline.
+  // Its own card chrome would draw a box inside a box.
+  it("renders as a hairline-separated row rather than its own card", () => {
+    render(<StatusTimeline statuses={HAPPY_PATH} />);
+
+    const section = screen.getByLabelText("Bot status");
+
+    expect(section.className).toContain("border-t");
+    expect(section.className).toContain("border-edge");
+    expect(section.className).not.toContain("bg-panel");
+    expect(section.className).not.toContain("rounded");
+  });
+
   // Severity is asserted through `data-severity` plus the design token the
   // banner paints with — never a raw Tailwind colour name. The palette moved
   // from `red`/`amber` to the semantic `--color-flag` token in the Signal

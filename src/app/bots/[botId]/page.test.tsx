@@ -175,8 +175,10 @@ describe("bot page", () => {
     expect(rail.querySelector('[aria-label="Talk time"]')).toBeNull();
     expect(rail.querySelector('[aria-label="Bot status"]')).toBeNull();
 
-    // The stepper is full width, above the two-column split.
-    expect(screen.getByTestId("status-stepper")).toBeTruthy();
+    // The stepper is the vitals panel's second row, not a panel of its own: a
+    // whole full-width card spent on four dots is height this page cannot buy.
+    const vitals = screen.getByTestId("meeting-vitals");
+    expect(vitals.querySelector('[data-testid="status-stepper"]')).not.toBeNull();
     expect(screen.getByLabelText("Meeting timeline")).toBeTruthy();
   });
 
@@ -194,8 +196,10 @@ describe("bot page", () => {
       }),
     );
 
-    expect(screen.getByTestId("meeting-vitals")).toBeTruthy();
-    expect(screen.getByTestId("status-stepper")).toBeTruthy();
+    // Post-call reads the same strip: one vitals card carrying the stepper.
+    const vitals = screen.getByTestId("meeting-vitals");
+    expect(vitals.querySelector('[data-testid="status-stepper"]')).not.toBeNull();
+    expect(vitals.querySelector('[aria-label="Bot status"]')).not.toBeNull();
     expect(screen.queryByLabelText("Meeting timeline")).toBeNull();
 
     const rail = screen.getByTestId("meeting-rail");

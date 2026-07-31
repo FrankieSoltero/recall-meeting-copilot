@@ -1,0 +1,92 @@
+# Code Optimizer configuration
+# Generated 2026-07-31 from this project's declared standards:
+#   - eslint.config.mjs (eslint-config-next core-web-vitals + typescript)
+#   - tsconfig.json (strict)
+#   - package.json scripts (test / lint / build)
+#   - observed file-size norms (largest source file 499 LOC)
+# Reviewed by: <pending owner review>
+
+verify:
+  # Every category commit must pass ALL of these with observed output.
+  - npx vitest run
+  - npx tsc --noEmit
+  - npm run lint
+  - npm run build
+
+max_file_length: 500
+# Rationale: the largest existing source file is PostCallPanel.tsx at 499 LOC.
+# Setting the threshold at 500 means nothing is retroactively "oversized" purely
+# because it was written before this config existed; it becomes a ratchet that
+# stops the next file from growing past the current worst case.
+
+exclude:
+  - .next/**
+  - node_modules/**
+  - fixtures/**          # hand-authored payload fixtures; shape is the point
+  - docs/**
+  - .soltero/**
+  - public/**            # handled explicitly below, not by generic passes
+  - "*.config.*"
+  - next-env.d.ts
+
+models:
+  engineering: opus      # splitting live files, deduping real logic
+  grunt: sonnet          # mechanical deletions, import rewiring
+  reading: haiku         # inventory / reachability scans
+  orchestration: fable
+
+# ---------------------------------------------------------------------------
+# Public-API allowlist — NEVER treated as dead, even with zero static callers.
+# This is the mechanism that replaces per-symbol detective work.
+# ---------------------------------------------------------------------------
+public_api:
+  # Next.js App Router contracts. These are invoked by the framework by
+  # convention, never imported by application code.
+  - "src/app/**/page.tsx"
+  - "src/app/**/layout.tsx"
+  - "src/app/**/route.ts"          # every API route handler (GET/POST exports)
+  - "src/app/actions.ts"           # "use server" actions, called across the RSC boundary
+
+  # Inbound-webhook surface. Recall calls these; nothing in-repo does.
+  - "src/app/api/webhooks/**"
+
+  # Test-only seams. Deliberately exported so tests can reset module state;
+  # they look unused from production code and must not be removed.
+  - "__resetEnvForTests"
+  - "__resetMeetingStore"
+  - "setSessionsDir"
+  - "resetSessionsDir"
+  - "getSessionsDir"
+
+  # Documented extension seams. The README tells customers to build on these;
+  # low in-repo usage is the point, not evidence of death.
+  - "src/lib/meeting/reducer.ts"       # the LLM graft point (README extension table)
+  - "src/lib/meeting/use-meeting.ts"   # browser-side fold, same seam
+  - "src/lib/insights/keywords.ts"     # swap-for-an-LLM seam
+  - "src/lib/meeting/speaker-color.ts" # speaker-palette seam
+  - "TRANSCRIPT_PROVIDER"              # single-constant provider swap (live-verified)
+
+  # Exported for consumers/tests even where in-repo call sites are few.
+  - "RecallApiError"
+  - "HEARTBEAT_MS"
+  - "startHeartbeat"
+  - "meetingPhaseLabel"
+
+# ---------------------------------------------------------------------------
+# Known candidates carried in from the whole-branch review. These are still
+# subject to the tool flag + reachability check + gate; listing them here is
+# evidence, not permission.
+# ---------------------------------------------------------------------------
+known_candidates:
+  - path: src/components/TranscriptPane.tsx
+    note: >
+      Replaced by MeetingTimeline in the live view (commit 8283cd2). Verify it is
+      referenced by no page before removal, and remove its test file with it.
+      NOTE: PostCallPanel may still render it — check before deleting.
+  - path: public/file.svg,public/globe.svg,public/next.svg,public/vercel.svg,public/window.svg
+    note: create-next-app scaffold leftovers; confirm no reference in src/ or README.
+  - path: tsconfig.json
+    note: >
+      `paths: { "@/*": ["./src/*"] }` is configured but no file imports through it
+      (all imports are relative). Either remove the alias or adopt it — do not
+      leave both conventions live.

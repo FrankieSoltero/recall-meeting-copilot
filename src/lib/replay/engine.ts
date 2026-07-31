@@ -160,11 +160,6 @@ export async function startReplay(
   return { botId };
 }
 
-/** The in-flight replay's bot id, or `null` when no replay is running. */
-export function activeReplayBotId(): string | null {
-  return active?.botId ?? null;
-}
-
 /**
  * Abort any in-flight replay and reset id allocation.
  *

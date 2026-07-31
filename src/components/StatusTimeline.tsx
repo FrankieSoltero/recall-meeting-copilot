@@ -31,7 +31,7 @@ import type { StatusEntry } from "../lib/meeting/types";
  * timeline row (with its raw code and timestamp), just without a hint. Recall
  * adds status codes over time and a missing hint must never hide the event.
  */
-export const STATUS_HINTS: Record<string, string> = {
+const STATUS_HINTS: Record<string, string> = {
   joining_call: "Bot is connecting to the meeting",
   in_waiting_room: "Bot is waiting to be admitted — let it in",
   in_call_not_recording: "In the call, recording not started",

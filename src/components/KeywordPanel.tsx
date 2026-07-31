@@ -5,17 +5,18 @@
  * matched one of them.
  *
  * The list itself is CONTROLLED by the page — the same array also feeds
- * `TranscriptPane`, so a single owner upstream keeps the panel's hits and the
- * transcript's highlights from ever disagreeing. Only the in-progress text of
+ * `MeetingTimeline`, so a single owner upstream keeps the panel's hits and the
+ * timeline's highlights from ever disagreeing. Only the in-progress text of
  * the add field is local state.
  *
  * Hits are recomputed on render rather than cached in the reducer, for the same
- * reason as in `TranscriptPane`: the keyword list is user-editable, and
+ * reason as in `MeetingTimeline`: the keyword list is user-editable, and
  * recomputing keeps flags in sync without re-folding the event log.
  */
 
 import { useMemo, useState } from "react";
 
+import { Panel } from "./Panel";
 import { matchKeywords } from "../lib/insights/keywords";
 import { speakerName } from "../lib/meeting/format";
 import type { Utterance } from "../lib/meeting/types";
@@ -89,14 +90,7 @@ export function KeywordPanel({
   }
 
   return (
-    <section
-      aria-label="Keyword flags"
-      className="rounded-[7px] border border-edge bg-panel"
-    >
-      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-        Keyword flags
-      </h2>
-
+    <Panel label="Keyword flags" title="Keyword flags">
       <div className="flex flex-col gap-3 px-4 py-3">
         <ul className="flex flex-wrap gap-1.5">
           {keywords.map((keyword, index) => (
@@ -182,6 +176,6 @@ export function KeywordPanel({
           </ol>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

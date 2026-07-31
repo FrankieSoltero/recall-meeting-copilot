@@ -16,6 +16,7 @@
 
 import { useMemo } from "react";
 
+import { Panel } from "./Panel";
 import { buildKeywordPattern, matchKeywords } from "../lib/insights/keywords";
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
 import { speakerColorVar } from "../lib/meeting/speaker-color";
@@ -418,14 +419,11 @@ export function MeetingTimeline({ state, keywords }: MeetingTimelineProps) {
   const isEmpty = entries.length === 0 && state.partial === null;
 
   return (
-    <section
-      aria-label="Meeting timeline"
-      className="flex h-full min-h-0 flex-col rounded-[7px] border border-edge bg-panel"
+    <Panel
+      label="Meeting timeline"
+      title="Timeline"
+      className="flex h-full min-h-0 flex-col"
     >
-      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-        Timeline
-      </h2>
-
       {isEmpty ? (
         <p
           data-testid="timeline-empty"
@@ -468,6 +466,6 @@ export function MeetingTimeline({ state, keywords }: MeetingTimelineProps) {
           )}
         </ol>
       )}
-    </section>
+    </Panel>
   );
 }

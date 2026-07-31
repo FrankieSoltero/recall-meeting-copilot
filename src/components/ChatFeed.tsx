@@ -8,8 +8,9 @@
  * context, not the primary stream.
  */
 
+import { Panel } from "./Panel";
+import { SpeakerDot } from "./SpeakerDot";
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
-import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { ChatMessage } from "../lib/meeting/types";
 
 export type ChatFeedProps = {
@@ -19,14 +20,7 @@ export type ChatFeedProps = {
 
 export function ChatFeed({ chat }: ChatFeedProps) {
   return (
-    <section
-      aria-label="Chat"
-      className="rounded-[7px] border border-edge bg-panel"
-    >
-      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-        Chat
-      </h2>
-
+    <Panel label="Chat" title="Chat">
       {chat.length === 0 ? (
         <p
           data-testid="chat-empty"
@@ -44,13 +38,7 @@ export function ChatFeed({ chat }: ChatFeedProps) {
               data-testid="chat-row"
             >
               <div className="flex items-baseline gap-2 text-xs">
-                <span
-                  aria-hidden="true"
-                  style={{
-                    backgroundColor: speakerColorVar(message.participant.id),
-                  }}
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                />
+                <SpeakerDot participantId={message.participant.id} />
                 <span className="font-medium text-ink">
                   {speakerName(message.participant)}
                 </span>
@@ -65,6 +53,6 @@ export function ChatFeed({ chat }: ChatFeedProps) {
           ))}
         </ol>
       )}
-    </section>
+    </Panel>
   );
 }

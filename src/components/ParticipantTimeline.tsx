@@ -9,8 +9,9 @@
  * detail this pane exists to make visible.
  */
 
+import { Panel } from "./Panel";
+import { SpeakerDot } from "./SpeakerDot";
 import { formatTimestamp, speakerName } from "../lib/meeting/format";
-import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { ParticipantActivity } from "../lib/meeting/types";
 
 export type ParticipantTimelineProps = {
@@ -20,14 +21,7 @@ export type ParticipantTimelineProps = {
 
 export function ParticipantTimeline({ participants }: ParticipantTimelineProps) {
   return (
-    <section
-      aria-label="Participants"
-      className="rounded-[7px] border border-edge bg-panel"
-    >
-      <h2 className="border-b border-edge px-4 py-2.5 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-        Participants
-      </h2>
-
+    <Panel label="Participants" title="Participants">
       {participants.length === 0 ? (
         <p
           data-testid="participants-empty"
@@ -45,13 +39,7 @@ export function ParticipantTimeline({ participants }: ParticipantTimelineProps) 
               className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
             >
               <span className="flex items-baseline gap-2">
-                <span
-                  aria-hidden="true"
-                  style={{
-                    backgroundColor: speakerColorVar(activity.participant.id),
-                  }}
-                  className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                />
+                <SpeakerDot participantId={activity.participant.id} />
                 <span className="text-xs font-medium text-ink">
                   {speakerName(activity.participant)}
                 </span>
@@ -83,6 +71,6 @@ export function ParticipantTimeline({ participants }: ParticipantTimelineProps) 
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

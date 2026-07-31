@@ -19,12 +19,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
+import { SpeakerDot } from "./SpeakerDot";
 import {
   formatDuration,
   formatTimestamp,
   speakerName,
 } from "../lib/meeting/format";
-import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type { MeetingState, Utterance } from "../lib/meeting/types";
 import type { Participant } from "../lib/recall/events";
 
@@ -429,13 +429,7 @@ export function PostCallPanel({ state, botId }: PostCallPanelProps) {
                   className="flex items-baseline justify-between gap-2 text-sm"
                 >
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        backgroundColor: speakerColorVar(stat.participant.id),
-                      }}
-                      className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                    />
+                    <SpeakerDot participantId={stat.participant.id} />
                     <span className="truncate font-medium text-ink">
                       {speakerName(stat.participant)}
                     </span>

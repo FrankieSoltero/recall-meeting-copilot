@@ -33,6 +33,7 @@
  * being dropped.
  */
 
+import { SpeakerDot } from "./SpeakerDot";
 import { formatDuration, speakerName } from "../lib/meeting/format";
 import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type {
@@ -188,11 +189,7 @@ export function TalkTimeMeter({
             data-percent={share.percent}
             className="flex min-w-0 items-baseline gap-1.5 text-xs"
           >
-            <span
-              aria-hidden="true"
-              style={{ backgroundColor: speakerColorVar(share.participant.id) }}
-              className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
-            />
+            <SpeakerDot participantId={share.participant.id} />
             <span className="truncate font-medium text-ink">
               {speakerName(share.participant)}
             </span>

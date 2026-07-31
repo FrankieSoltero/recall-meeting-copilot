@@ -1,8 +1,16 @@
 # Design: Transcript Export
 
 **Date:** 2026-07-31
-**Status:** Awaiting approval
-**Repo state:** master `f8b8fa8`, 310 tests
+**Status:** Approved and implemented in `24061d8`
+**Repo state when written:** `f8b8fa8`, 310 tests (the default branch was still
+named `master`; it was renamed to `main` on 2026-07-31)
+
+> **As built, one deviation from §3:** four modules, not three.
+> `src/lib/meeting/metrics.ts` was added to hold `elapsedSeconds` and the
+> talk-share maths, which were previously private to `page.tsx` and
+> `TalkTimeMeter`. Duplicating them into the report would have created exactly
+> the drift §7 lists as a risk, so both the UI and the report now read one
+> implementation.
 
 ## 1. Why
 

@@ -15,17 +15,27 @@ import { startReplayAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-/** Live/ended pill for one bot row. */
+/**
+ * Live/ended pill for one bot row.
+ *
+ * The dot carries the state as well as the word, because "Live" and "Ended"
+ * differ only in a colour token that a colour-blind reader may not separate —
+ * and the row is scanned, not read.
+ */
 function StatusBadge({ ended }: { ended: boolean }) {
-  const tone = ended
-    ? "border-black/15 text-black/60 dark:border-white/20 dark:text-white/60"
-    : "border-emerald-600/40 text-emerald-700 dark:border-emerald-400/40 dark:text-emerald-400";
+  const color = ended ? "var(--color-ink-2)" : "var(--color-live)";
 
   return (
     <span
       data-testid="bot-status-badge"
-      className={`rounded-full border px-2 py-0.5 text-xs font-medium ${tone}`}
+      style={{ color }}
+      className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
     >
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: color }}
+        className="h-1.5 w-1.5 rounded-full"
+      />
       {ended ? "Ended" : "Live"}
     </span>
   );
@@ -35,12 +45,12 @@ export default function Home() {
   const bots = listBots();
 
   return (
-    <main className="flex flex-col gap-10">
-      <section className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
+    <main className="flex flex-col gap-8">
+      <section className="flex max-w-2xl flex-col gap-4">
+        <h1 className="text-xl font-semibold tracking-tight text-ink">
           Live meeting copilot
         </h1>
-        <p data-testid="home-explainer" className="text-sm text-black/60 dark:text-white/60">
+        <p data-testid="home-explainer" className="text-sm text-ink-2">
           Send a bot into a meeting to watch the transcript, speaking time and chat
           arrive live — or replay a recorded session to see it without a meeting.
         </p>
@@ -50,27 +60,27 @@ export default function Home() {
         <form action={startReplayAction}>
           <button
             type="submit"
-            className="rounded-md border border-black/15 px-4 py-2 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+            className="rounded-[7px] border border-edge bg-panel px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink-2"
           >
             Replay demo
           </button>
         </form>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-black/50 dark:text-white/50">
+      <section className="flex flex-col gap-2">
+        <h2 className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
           Meetings
         </h2>
 
         {bots.length === 0 ? (
           <p
             data-testid="bot-list-empty"
-            className="text-sm text-black/50 dark:text-white/50"
+            className="rounded-[7px] border border-edge bg-panel px-3 py-4 text-center text-sm text-ink-2"
           >
             No meetings yet. Start a bot or replay the demo to see one here.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-black/10 rounded-md border border-black/10 dark:divide-white/10 dark:border-white/15">
+          <ul className="flex flex-col divide-y divide-edge overflow-hidden rounded-[7px] border border-edge bg-panel">
             {bots.map((bot) => (
               <li
                 key={bot.botId}
@@ -78,12 +88,14 @@ export default function Home() {
                 className="flex items-center justify-between gap-3 px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="truncate font-mono text-sm">{bot.botId}</span>
+                  <span className="truncate font-mono text-xs text-ink">
+                    {bot.botId}
+                  </span>
                   <StatusBadge ended={bot.ended} />
                 </div>
                 <Link
                   href={`/bots/${bot.botId}`}
-                  className="shrink-0 text-sm font-medium underline underline-offset-4 hover:no-underline"
+                  className="shrink-0 rounded-[3px] text-xs font-medium text-ink underline underline-offset-4 hover:no-underline"
                 >
                   Open
                 </Link>

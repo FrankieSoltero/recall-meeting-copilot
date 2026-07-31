@@ -1,8 +1,16 @@
 "use client";
 
 /**
- * Talk-time meter: one bar per participant, sized by that speaker's share of
- * total speaking time.
+ * Talk-time meter: ONE stacked bar whose segments are each speaker's share of
+ * total speaking time, plus a legend naming every participant.
+ *
+ * It was previously one bar per participant, stacked vertically. That shape
+ * answered "how much did Ada talk?" but not the question the meter exists for —
+ * "who dominated?" — because comparing bars that each start at the same left
+ * edge is a length comparison across rows. A single stacked bar puts every share
+ * on one axis, so imbalance is visible without reading a number, and it costs one
+ * row of vertical space instead of N, which is what lets it sit in the always-
+ * visible vitals strip rather than below the fold in a scrolling rail.
  *
  * Shares are computed with the largest-remainder method rather than plain
  * rounding, because three speakers at a third each must read 34/33/33 — not
@@ -25,6 +33,8 @@
  * being dropped.
  */
 
+import { formatDuration, speakerName } from "../lib/meeting/format";
+import { speakerColorVar } from "../lib/meeting/speaker-color";
 import type {
   MeetingState,
   ParticipantActivity,
@@ -44,12 +54,6 @@ export type TalkTimeMeterProps = {
    */
   utterances?: Utterance[];
 };
-
-/** Display name for a participant; platforms omit the name surprisingly often. */
-function speakerName(participant: Participant): string {
-  const name = participant.name?.trim();
-  return name !== undefined && name !== "" ? name : `Speaker ${participant.id}`;
-}
 
 /** Coerces a possibly missing / non-finite duration to a safe, non-negative one. */
 function safeSeconds(value: number | undefined): number {
@@ -124,14 +128,6 @@ function computeShares(
   return rows.map((row, index) => ({ ...row, percent: percents[index] }));
 }
 
-/** Formats speaking time as `m:ss`, for the secondary label on each bar. */
-function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(safeSeconds(seconds)));
-  const minutes = Math.floor(total / 60);
-
-  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
-}
-
 export function TalkTimeMeter({
   talkTimeSeconds,
   participants,
@@ -141,57 +137,72 @@ export function TalkTimeMeter({
   // Loudest first: the meter's whole job is to surface imbalance at a glance.
   const ordered = [...shares].sort((a, b) => b.seconds - a.seconds);
 
-  return (
-    <section
-      aria-label="Talk time"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
-    >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
-        Talk time
-      </h2>
-
-      {ordered.length === 0 ? (
-        <p
-          data-testid="talk-time-empty"
-          className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400"
-        >
+  if (ordered.length === 0) {
+    return (
+      <section aria-label="Talk time" className="min-w-0">
+        <p data-testid="talk-time-empty" className="text-xs text-ink-2">
           No participants yet&hellip;
         </p>
-      ) : (
-        <ul className="flex flex-col gap-3 px-4 py-3">
-          {ordered.map((share) => (
-            <li
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Talk time" className="flex min-w-0 flex-col gap-2">
+      {/*
+        The bar itself is decorative: every value it encodes is stated as text in
+        the legend below, so announcing it again would make a screen reader read
+        the same shares twice. `title` gives a mouse user the same pairing.
+      */}
+      <div
+        aria-hidden="true"
+        data-testid="talk-time-bar"
+        className="flex h-[6px] w-full overflow-hidden rounded-full bg-grid"
+      >
+        {ordered
+          // A 0% segment paints nothing but still owns a hover target; the
+          // legend is where a silent participant is reported.
+          .filter((share) => share.percent > 0)
+          .map((share) => (
+            <div
               key={share.participant.id}
-              data-testid="talk-time-row"
+              data-testid="talk-time-segment"
               data-participant-id={share.participant.id}
               data-percent={share.percent}
-            >
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="truncate font-medium text-zinc-700 dark:text-zinc-200">
-                  {speakerName(share.participant)}
-                </span>
-                <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {share.percent}% &middot; {formatDuration(share.seconds)}
-                </span>
-              </div>
-
-              <div
-                role="meter"
-                aria-label={`${speakerName(share.participant)} talk time share`}
-                aria-valuenow={share.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="mt-1 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
-              >
-                <div
-                  className="h-full rounded-full bg-sky-500 dark:bg-sky-400"
-                  style={{ width: `${share.percent}%` }}
-                />
-              </div>
-            </li>
+              title={`${speakerName(share.participant)} ${share.percent}%`}
+              style={{
+                width: `${share.percent}%`,
+                backgroundColor: speakerColorVar(share.participant.id),
+              }}
+              className="h-full"
+            />
           ))}
-        </ul>
-      )}
+      </div>
+
+      <ul className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        {ordered.map((share) => (
+          <li
+            key={share.participant.id}
+            data-testid="talk-time-row"
+            data-participant-id={share.participant.id}
+            data-percent={share.percent}
+            className="flex min-w-0 items-baseline gap-1.5 text-xs"
+          >
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: speakerColorVar(share.participant.id) }}
+              className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+            />
+            <span className="truncate font-medium text-ink">
+              {speakerName(share.participant)}
+            </span>
+            {/* Mono so the numbers stay a readable ruler as the legend wraps. */}
+            <span className="shrink-0 font-mono text-[11px] text-ink-2">
+              {share.percent}% &middot; {formatDuration(share.seconds)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -2,20 +2,29 @@
 
 A real-time meeting dashboard built directly on the [Recall.ai](https://recall.ai)
 API. Paste a Google Meet URL, a Recall bot joins the call, and the browser
-streams the meeting as it happens: transcript utterances (finals *and* live
-partials) with speaker labels, a talk-time balance meter, a participant
-join/leave timeline, in-meeting chat, keyword flags, and a bot-status timeline
-with operator hints. When the call ends the same page flips to post-call mode
-with the recording, the full downloaded transcript, and per-speaker stats.
+streams the meeting as it happens on **one shared time axis**: transcript
+utterances (finals *and* live partials) with speaker labels, keyword flags,
+participant joins and leaves, and in-meeting chat all plot against the same
+column, so events can be read together in time rather than correlated by eye
+across separate panes. Above it sit a vitals strip (bot id, meeting phase, a
+stacked talk-time share bar, elapsed / utterances / flags) and a one-row
+bot-status stepper with operator hints. A tabbed rail beside the axis —
+Flags / People / Chat, each with a count — is where a single stream can be
+interrogated in isolation. When the call ends the same page flips to post-call
+mode with the recording, the full downloaded transcript, and per-speaker stats.
+
+The timeline is the only scrolling region: the page itself does not scroll at
+typical laptop sizes (verified at 1440×900, 1280×800 and 1280×560).
 
 Every webhook the app receives is also appended to a JSONL session log, so any
 session — including the bundled synthetic one — can be replayed through the
 identical pipeline with no Recall account at all.
 
-![Live meeting dashboard during a replay of the bundled synthetic fixture: streaming transcript with speaker names and timestamps, keyword-highlighted utterances, bot-status timeline, and keyword-flags panel](docs/images/live-view.png)
+![Live meeting dashboard driven by the bundled synthetic fixture: a vitals strip with a RECORDING phase pill and stacked talk-time share bar, a one-row status stepper, and a shared time axis carrying joins, speech, keyword-flagged utterances and chat beside a tabbed Flags / People / Chat rail](docs/images/live-view.png)
 
-*Live view, replaying the bundled synthetic fixture `fixtures/demo-session.jsonl`
-— fictional speakers, not a real meeting.*
+*Live view, driven by the bundled synthetic fixture `fixtures/demo-session.jsonl`
+— fictional speakers, not a real meeting. One time axis carries speech, keyword
+hits, joins/leaves and chat; the rail on the right is the tabbed context panel.*
 
 ## Why this demo
 
@@ -104,9 +113,9 @@ defects that a fully green mocked test suite could not — see
    ```
 
 6. **Send a bot.** Open <http://localhost:3000>, paste a Google Meet URL, and
-   submit. Admit the bot from the meeting's waiting room when the status
-   timeline says to — the bot cannot record until you do. Speak, and utterances
-   start appearing.
+   submit. Admit the bot from the meeting's waiting room when the phase pill
+   reads "Waiting to be admitted" — the bot cannot record until you do. Speak,
+   and utterances start appearing on the axis.
 
 ### No Recall account? Use the replay path
 
@@ -119,11 +128,14 @@ with non-status events paced 350 ms apart so it reads at conversation speed. The
 UI cannot tell the difference; only the post-call panel knows, because replay
 ids carry no Recall media.
 
-![Post-call view of the same synthetic replay session: a "replay session — no media" note in place of the recording, per-speaker stats, the full transcript grouped by speaker, and the completed status timeline](docs/images/post-call-view.png)
+![Post-call view of the same synthetic session: an ENDED phase pill, the completed status stepper through bot_received_leave_call and done, per-speaker stats and the full transcript in place of the live axis, with the same tabbed Flags / People / Chat rail alongside](docs/images/post-call-view.png)
 
-*Post-call view of the same `fixtures/demo-session.jsonl` replay — the recording
-slot shows the "replay session — no media" note because replay ids carry no
-Recall media.*
+*Post-call view of the same `fixtures/demo-session.jsonl` data — the phase pill
+reads ENDED, the stepper is complete, and the post-call panel (speaker stats plus
+the full transcript) takes the axis's place while the tabbed rail stays put. The
+media slot here is still processing; on the **replay** path proper (`replay-1`,
+`replay-2`, …) it instead shows a "replay session — no media" note, because
+replay ids carry no Recall media.*
 
 Replay also works on any captured session file:
 
@@ -140,10 +152,22 @@ vars with throwaway values if you have no key.)
 ## Architecture
 
 Next.js 16 App Router (`src/` dir), React 19, TypeScript strict, Tailwind, Zod,
-`svix`, Vitest. Single process, no database.
+`svix`, Vitest. Single process, no database. The runtime dependency list is
+exactly `next`, `react`, `react-dom`, `svix`, `zod` — the interface described
+below adds no library to it; the timeline, the tabbed rail and the palette are
+plain React and CSS custom properties.
 
 ```
 Browser (React dashboard)
+  │  src/components/MeetingTimeline.tsx  ONE shared time axis: speech, keyword
+  │                                      hits, joins/leaves, chat — the live view
+  │  src/components/ContextTabs.tsx      Flags / People / Chat tabbed rail, each
+  │                                      with a count; ARIA tabs + arrow/Home/End
+  │  src/lib/meeting/phase.ts            statuses → meeting phase + pill label
+  │  src/lib/meeting/format.ts           formatTimestamp / formatDuration / speakerName
+  │  src/lib/meeting/speaker-color.ts    participant id → speaker colour token
+  │  src/app/globals.css                 the design tokens every colour resolves to
+  │
   │  Server Actions        create bot / start replay (app token never ships to the browser)
   │  EventSource           GET /api/bots/:botId/events   (SSE)
   │  fetch                 GET /api/bots/:botId , GET /api/bots/:botId/transcript
@@ -184,6 +208,36 @@ dropped connection resumes exactly via `Last-Event-ID`. Replay reads a JSONL fil
 and calls the same `dispatch()`, which is why the demo path exercises real code
 rather than a mock.
 
+**The interface.** The meeting page is laid out as an instrument rather than a
+document: a full-width vitals strip (bot id, phase pill, one stacked talk-time
+share bar, elapsed / utterances / flags), then a one-row status stepper — hint
+text is rendered for the current step, and past and future steps carry theirs as
+a `title` — then the timeline beside the tabbed rail. The timeline is the only
+scrolling region, so the page holds its shape as events arrive.
+
+Three small modules exist to keep that honest:
+
+- **`src/lib/meeting/phase.ts`** derives the phase pill from `state.statuses`
+  (Connecting / Waiting to be admitted / Recording / Ended / Failed). The pill
+  previously reported SSE socket liveness, which meant a finished meeting read
+  "Live" for as long as the tab stayed open. Connection health is a genuinely
+  different signal and is now a separate, quieter indicator shown only when it
+  is degraded.
+- **`src/lib/meeting/format.ts`** is the one time formatter. Six copies had been
+  pasted around the components and they had drifted — three floored, two rounded
+  — so the same utterance rendered `0:32` live and `0:33` post-call. There are
+  now two documented functions, and the divergence is deliberate:
+  `formatTimestamp` floors (a timestamp is a moment) and `formatDuration` rounds
+  (a duration is a measured quantity).
+- **`src/lib/meeting/speaker-color.ts`** owns speaker → colour assignment as a
+  pure function of the participant id, returning a `var(--color-speaker-N)`
+  reference, so a participant keeps one colour across the axis, the transcript,
+  the share bar and chat.
+
+Every colour the UI paints resolves to a custom property declared in one block
+at the top of `src/app/globals.css` (surface / speakers / semantic, light and
+dark). No component contains a hardcoded hex.
+
 ## Extension points
 
 Nothing below is built — these are the seams, with the file you would open.
@@ -196,6 +250,8 @@ Nothing below is built — these are the seams, with the file you would open.
 | **Different / async transcription** | `TRANSCRIPT_PROVIDER` is a single exported constant, and the create-bot body assertion references the constant rather than a literal, so a swap does not ripple through the request tests — only the two tests that deliberately pin the live-verified wire shape need updating. Async (post-call) transcription instead of streaming drops the `realtime_endpoints` block and reads the transcript from `media_shortcuts` when the bot reaches `done`. | `src/lib/recall/client.ts` |
 | **Calendar auto-join** | `createBot(meetingUrl)` is a plain async function with no HTTP coupling. A scheduler or calendar webhook can call it directly; the dashboard already lists every bot in the store. | `src/lib/recall/client.ts`, `src/lib/meeting/store.ts` (`listBots`) |
 | **Persistence** | `dispatch()` is the single write point, and the JSONL log is already an append-only event stream. Swapping the in-memory `Map` for a database is a change to one module. | `src/lib/meeting/store.ts`, `src/lib/meeting/session-log.ts` |
+| **Rebrand the whole UI** | Every colour resolves to a CSS custom property declared in one block — surface, speakers, semantic, light and dark. No component names a hex, so restyling the whole app means editing that one block and nothing else. | `src/app/globals.css` |
+| **A different speaker palette** | One pure function maps a participant id to a colour slot and returns a `var(--color-speaker-N)` reference. Adding a fourth speaker colour is a token in `globals.css` plus widening the count and the index union here — no component changes, because no component names a speaker colour. | `src/lib/meeting/speaker-color.ts`, `src/app/globals.css` |
 
 ## Recall API surface used
 
@@ -219,7 +275,7 @@ envelope fixtures for each subscribed event type live in `fixtures/raw/`.
 ## Testing
 
 ```bash
-npm test        # 224 tests across 25 files, Vitest
+npm test        # 308 tests across 31 files, Vitest
 npm run build   # clean
 npm run lint    # clean
 ```
@@ -229,7 +285,12 @@ purity), the keyword matcher, the Recall client against a mocked `fetch`, the
 event normalizer against every fixture envelope, the session log, the store's
 pub/sub, all seven route handlers (401 on bad token, 401 on bad signature, 400
 on unparseable JSON, dedupe, SSE replay/resume/heartbeat/disconnect), the replay
-engine, and every React component and the `useMeeting` hook under jsdom.
+engine, and every React component and the `useMeeting` hook under jsdom. The UI
+modules are covered on the same terms: the shared-axis timeline's ordering and
+keyword highlighting, the tabbed rail's counts, ARIA tab wiring and
+arrow/Home/End keyboard navigation, the phase derivation (including an
+unrecognized newest status code), the two time formatters, and the speaker
+colour assignment.
 
 **Verify the auth boundary by hand:**
 
@@ -352,11 +413,16 @@ Deliberate scope choices for a demo, stated plainly.
 
 ```
 src/lib/recall/     Recall client + event schemas/normalizer
-src/lib/meeting/    reducer, in-memory store, session log, useMeeting hook, types
+src/lib/meeting/    reducer, in-memory store, session log, useMeeting hook, types,
+                    phase.ts (statuses → phase pill), format.ts (timestamp vs
+                    duration formatting, speaker names), speaker-color.ts
 src/lib/insights/   keyword matcher
 src/lib/replay/     JSONL replay engine
 src/app/api/        webhook ingest, bot routes, SSE, transcript proxy, replay
-src/components/     transcript, talk-time, participants, chat, keywords, status, post-call
+src/app/globals.css design tokens — the single block every colour resolves to
+src/components/     MeetingTimeline (shared time axis), ContextTabs (Flags /
+                    People / Chat rail), transcript, talk-time, participants,
+                    chat, keywords, status stepper, post-call
 fixtures/           hand-authored demo session + raw event envelopes
 docs/               design spec, implementation plan, plan reviews, mistakes-and-fixes log
 ```

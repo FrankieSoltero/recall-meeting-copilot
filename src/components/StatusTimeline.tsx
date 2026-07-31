@@ -1,15 +1,20 @@
 "use client";
 
 /**
- * Bot status timeline: every status change ordered by `updatedAt` (Recall does
- * not deliver them chronologically — see `reducer.withStatusEntry`), each
- * translated into a human hint, plus the banners for the states an operator has
- * to act on.
+ * Bot status stepper: every status change ordered by `updatedAt` (Recall does
+ * not deliver them chronologically — see `reducer.withStatusEntry`) laid out as
+ * ONE horizontal row, plus the banners for the states an operator has to act on.
  *
  * Recall's status codes are operator-hostile on their own (`in_waiting_room`
  * reads as informational when it actually means "your bot is stuck outside"), so
  * every code is paired with a plain-language hint from `STATUS_HINTS` and the
  * three states that need attention are lifted out of the list into banners.
+ *
+ * The hint is PRINTED for the current step only. It is a call to action ("let it
+ * in"), and only the step the bot is actually on can be acted on; printing all of
+ * them made the panel tall enough that it pushed the rest of the rail off screen.
+ * Past and future steps keep their exact wording in a `title`, so nothing is
+ * lost — it is one hover away.
  *
  * Banner lifetimes differ on purpose (see `bannersFor`): the waiting-room prompt
  * is a live call to action and disappears the moment the bot is admitted, while
@@ -68,12 +73,153 @@ function severityFor(code: string): "error" | "warning" | undefined {
   return Object.hasOwn(BANNER_SEVERITY, code) ? BANNER_SEVERITY[code] : undefined;
 }
 
-const SEVERITY_STYLES: Record<"error" | "warning", string> = {
-  error:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100",
-  warning:
-    "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100",
+/**
+ * Banner styling per severity, in design tokens.
+ *
+ * The palette has ONE alarm colour (`--color-flag`) on purpose, so severity is
+ * encoded by how loudly the banner uses it rather than by inventing a second
+ * hue: an error is filled and flag-coloured throughout, a warning only wears a
+ * flag-coloured edge with neutral text. Both stay legible in either theme
+ * because every value resolves through a token.
+ */
+const SEVERITY_STYLES: Record<
+  "error" | "warning",
+  { className: string; style: React.CSSProperties }
+> = {
+  error: {
+    className: "border-flag text-flag",
+    style: {
+      backgroundColor: "color-mix(in oklab, var(--color-flag) 10%, transparent)",
+    },
+  },
+  warning: {
+    className: "text-ink",
+    style: {
+      borderColor: "color-mix(in oklab, var(--color-flag) 45%, transparent)",
+      backgroundColor: "color-mix(in oklab, var(--color-flag) 4%, transparent)",
+    },
+  },
 };
+
+/**
+ * The states that make a step shout.
+ *
+ * A failed bot and a denied recording are the two outcomes an operator must not
+ * be able to miss, so their step wears `--color-flag` — the same single alarm
+ * token the banners use — instead of the neutral "current" colour.
+ */
+const FAILURE_CODES = new Set(["fatal", "recording_permission_denied"]);
+
+/**
+ * The mandatory spine of a session that goes well, used for ONE purpose: drawing
+ * the steps that have not happened yet as outlines.
+ *
+ * It is never used to decide what DID happen — the past/current portion of the
+ * stepper is the `statuses` array verbatim, so a meeting that detoured through
+ * `in_waiting_room`, was denied permission, or died shows exactly that. The
+ * conditional codes are deliberately absent: `in_waiting_room` and the
+ * permission pair are things that MAY happen, and drawing them as pending would
+ * promise an admission prompt to a meeting that will never see one.
+ */
+const FUTURE_SPINE = ["in_call_recording", "call_ended", "done"];
+
+/** Where a step sits relative to the bot's current status. */
+type StepState = "past" | "current" | "future";
+
+type Step = {
+  code: string;
+  subCode: string | null;
+  /** ISO-8601 wall clock, or `null` for a step that has not happened. */
+  updatedAt: string | null;
+  state: StepState;
+};
+
+/**
+ * The steps to draw: what happened, then what is still expected.
+ *
+ * Everything through the current step comes from `statuses` untouched. The tail
+ * is projected from `FUTURE_SPINE`, minus anything already seen (a flapping
+ * status must not reappear as "pending") and minus everything up to and
+ * including the current code. A terminal or failed current status projects
+ * nothing: there is no honest "next" after `done` or `fatal`.
+ */
+function stepsFor(statuses: StatusEntry[]): Step[] {
+  if (statuses.length === 0) return [];
+
+  const lastIndex = statuses.length - 1;
+  const current = statuses[lastIndex];
+
+  const happened: Step[] = statuses.map((entry, index) => ({
+    code: entry.code,
+    subCode: entry.subCode,
+    updatedAt: entry.updatedAt,
+    state: index === lastIndex ? "current" : "past",
+  }));
+
+  if (current.code === "done" || FAILURE_CODES.has(current.code)) {
+    return happened;
+  }
+
+  const seen = new Set(statuses.map((entry) => entry.code));
+  const spineIndex = FUTURE_SPINE.indexOf(current.code);
+  const pending = FUTURE_SPINE.slice(spineIndex + 1).filter(
+    (code) => !seen.has(code),
+  );
+
+  return [
+    ...happened,
+    ...pending.map(
+      (code): Step => ({
+        code,
+        subCode: null,
+        updatedAt: null,
+        state: "future",
+      }),
+    ),
+  ];
+}
+
+/** The dot's fill, ring and the label colour, per step state. */
+function toneFor(step: Step): {
+  tone: "flag" | "live" | "muted";
+  color: string;
+} {
+  if (step.state !== "current") {
+    return { tone: "muted", color: "var(--color-ink-2)" };
+  }
+
+  return FAILURE_CODES.has(step.code)
+    ? { tone: "flag", color: "var(--color-flag)" }
+    : { tone: "live", color: "var(--color-live)" };
+}
+
+function StepDot({ step, color }: { step: Step; color: string }) {
+  // Past = muted fill, current = tone fill with a soft ring, future = outline
+  // only. Shape carries the state as well as colour, so the row still reads
+  // when the colours do not (print, low vision, forced-colours mode).
+  const style: React.CSSProperties =
+    step.state === "future"
+      ? { borderColor: "var(--color-grid)" }
+      : {
+          backgroundColor:
+            step.state === "current"
+              ? color
+              : "color-mix(in oklab, var(--color-ink-2) 55%, transparent)",
+          borderColor: "transparent",
+          boxShadow:
+            step.state === "current"
+              ? `0 0 0 3px color-mix(in oklab, ${color} 22%, transparent)`
+              : undefined,
+        };
+
+  return (
+    <span
+      aria-hidden="true"
+      style={style}
+      className="h-1.5 w-1.5 shrink-0 rounded-full border"
+    />
+  );
+}
 
 export type StatusTimelineProps = {
   /** Bot status changes, oldest first. */
@@ -121,85 +267,117 @@ function bannersFor(statuses: StatusEntry[]): StatusEntry[] {
 function StatusBanner({ entry }: { entry: StatusEntry }) {
   const severity = severityFor(entry.code) ?? "warning";
   const hint = hintFor(entry.code);
+  const tone = SEVERITY_STYLES[severity];
 
   return (
     <div
       role="alert"
       data-testid={`status-banner-${entry.code}`}
       data-severity={severity}
-      className={`rounded-md border px-3 py-2 text-sm ${SEVERITY_STYLES[severity]}`}
+      style={tone.style}
+      className={`rounded-[5px] border px-3 py-2 text-xs ${tone.className}`}
     >
-      <p className="font-semibold">
-        <span className="font-mono text-xs">{entry.code}</span>
+      <p className="font-mono text-[11px] font-medium">
+        {entry.code}
         {entry.subCode === null ? null : (
-          <span className="ml-1.5 font-mono text-xs opacity-80">
-            {entry.subCode}
-          </span>
+          <span className="ml-1.5 opacity-70">{entry.subCode}</span>
         )}
       </p>
-      {hint === undefined ? null : <p>{hint}</p>}
+      {hint === undefined ? null : <p className="mt-0.5">{hint}</p>}
     </div>
   );
 }
 
 export function StatusTimeline({ statuses }: StatusTimelineProps) {
   const banners = bannersFor(statuses);
+  const steps = stepsFor(statuses);
 
   return (
     <section
       aria-label="Bot status"
-      className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      className="flex flex-col gap-2 rounded-[7px] border border-edge bg-panel px-4 py-3"
     >
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
-        Bot status
-      </h2>
+      {banners.map((entry) => (
+        <StatusBanner key={`${entry.code}-${entry.updatedAt}`} entry={entry} />
+      ))}
 
-      <div className="flex flex-col gap-2 px-4 py-3">
-        {banners.map((entry) => (
-          <StatusBanner key={`${entry.code}-${entry.updatedAt}`} entry={entry} />
-        ))}
+      {steps.length === 0 ? (
+        <p data-testid="status-empty" className="text-xs text-ink-2">
+          No status updates yet&hellip;
+        </p>
+      ) : (
+        // The stepper — and only the stepper — scrolls sideways, and only when
+        // a long status history genuinely overflows. The page itself must never
+        // gain a horizontal scrollbar, which is what a bare `flex` row of
+        // unbreakable mono codes would eventually cause.
+        <ol
+          data-testid="status-stepper"
+          className="flex items-start gap-2 overflow-x-auto pb-0.5"
+        >
+          {steps.map((step, index) => {
+            const hint = hintFor(step.code);
+            const { tone, color } = toneFor(step);
 
-        {statuses.length === 0 ? (
-          <p
-            data-testid="status-empty"
-            className="py-3 text-center text-sm text-zinc-500 dark:text-zinc-400"
-          >
-            No status updates yet&hellip;
-          </p>
-        ) : (
-          <ol className="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
-            {statuses.map((entry, index) => (
+            return (
               <li
                 // Recall can redeliver the same (code, timestamp) pair, so the
                 // index is part of the key: position in the ordered list is the
-                // only thing that distinguishes two otherwise identical entries.
-                key={`${entry.code}-${entry.updatedAt}-${index}`}
+                // only thing that distinguishes two otherwise identical steps.
+                key={`${step.code}-${step.updatedAt ?? "pending"}-${index}`}
                 data-testid="status-entry"
-                data-code={entry.code}
-                className="flex flex-wrap items-baseline gap-x-2 text-xs"
+                data-code={step.code}
+                data-state={step.state}
+                data-tone={tone}
+                // The current step prints its hint, so a duplicate tooltip
+                // would just repeat what is already on screen.
+                title={step.state === "current" ? undefined : hint}
+                className="flex shrink-0 items-start gap-2"
               >
-                <span className="font-mono font-medium text-zinc-700 dark:text-zinc-200">
-                  {entry.code}
-                </span>
-                {entry.subCode === null ? null : (
-                  <span className="font-mono text-zinc-500 dark:text-zinc-400">
-                    {entry.subCode}
-                  </span>
+                {index === 0 ? null : (
+                  <span
+                    aria-hidden="true"
+                    className="mt-[7px] h-px w-5 shrink-0 bg-grid"
+                  />
                 )}
-                <time
-                  dateTime={entry.updatedAt}
-                  className="ml-auto shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400"
-                >
-                  {formatClockTime(entry.updatedAt)}
-                </time>
-                <span className="basis-full text-zinc-600 dark:text-zinc-300">
-                  {hintFor(entry.code) ?? ""}
+
+                <span className="flex flex-col gap-0.5">
+                  <span className="flex items-center gap-1.5">
+                    <StepDot step={step} color={color} />
+                    <span
+                      style={{ color }}
+                      className={`font-mono text-[11px] font-medium ${
+                        step.state === "future" ? "opacity-60" : ""
+                      }`}
+                    >
+                      {step.code}
+                    </span>
+                    {step.subCode === null ? null : (
+                      <span className="font-mono text-[11px] text-ink-2">
+                        {step.subCode}
+                      </span>
+                    )}
+                  </span>
+
+                  {step.updatedAt === null ? null : (
+                    <time
+                      dateTime={step.updatedAt}
+                      className="pl-[calc(0.375rem+0.375rem)] font-mono text-[10px] text-ink-2"
+                    >
+                      {formatClockTime(step.updatedAt)}
+                    </time>
+                  )}
+
+                  {step.state === "current" && hint !== undefined ? (
+                    <span className="pl-[calc(0.375rem+0.375rem)] text-[11px] text-ink-2">
+                      {hint}
+                    </span>
+                  ) : null}
                 </span>
               </li>
-            ))}
-          </ol>
-        )}
-      </div>
+            );
+          })}
+        </ol>
+      )}
     </section>
   );
 }

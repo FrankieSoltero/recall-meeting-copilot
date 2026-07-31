@@ -25,11 +25,15 @@ export function JoinForm() {
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
-      <label htmlFor="meetingUrl" className="text-sm font-medium">
+      <label
+        htmlFor="meetingUrl"
+        className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase"
+      >
         Meeting URL
       </label>
 
       <div className="flex flex-col gap-2 sm:flex-row">
+        {/* A URL is machine text, so it is typed and read in mono. */}
         <input
           id="meetingUrl"
           name="meetingUrl"
@@ -39,12 +43,12 @@ export function JoinForm() {
           placeholder="https://meet.google.com/abc-defg-hij"
           aria-invalid={state.error !== null}
           aria-describedby={state.error !== null ? errorId : undefined}
-          className="flex-1 rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-black/40 focus:border-black/40 dark:border-white/20 dark:placeholder:text-white/35 dark:focus:border-white/50"
+          className="min-w-0 flex-1 rounded-[7px] border border-edge bg-panel px-3 py-2 font-mono text-xs text-ink outline-none placeholder:text-ink-2/70 focus:border-ink-2"
         />
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="shrink-0 rounded-[7px] border border-ink bg-ink px-4 py-2 text-xs font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {pending ? "Starting…" : "Start copilot"}
         </button>
@@ -55,7 +59,7 @@ export function JoinForm() {
           id={errorId}
           role="alert"
           data-testid="join-error"
-          className="text-sm text-red-600 dark:text-red-400"
+          className="text-xs text-flag"
         >
           {state.error}
         </p>

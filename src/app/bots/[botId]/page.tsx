@@ -43,12 +43,14 @@
 import { use, useState } from "react";
 
 import { ContextTabs } from "../../../components/ContextTabs";
+import { ExportMenu } from "../../../components/ExportMenu";
 import { MeetingTimeline } from "../../../components/MeetingTimeline";
 import { PostCallPanel } from "../../../components/PostCallPanel";
 import { StatusTimeline } from "../../../components/StatusTimeline";
 import { TalkTimeMeter } from "../../../components/TalkTimeMeter";
 import { DEFAULT_KEYWORDS, matchKeywords } from "../../../lib/insights/keywords";
 import { formatDuration } from "../../../lib/meeting/format";
+import { elapsedSeconds } from "../../../lib/meeting/metrics";
 import {
   meetingPhase,
   meetingPhaseLabel,
@@ -127,36 +129,6 @@ function ConnectionIndicator({ connected }: { connected: boolean }) {
       )}
     </span>
   );
-}
-
-/** `Math.max` that ignores the non-finite values webhook data can carry. */
-function later(current: number, candidate: number): number {
-  return Number.isFinite(candidate) && candidate > current ? candidate : current;
-}
-
-/**
- * How far into the meeting the data reaches, in seconds from recording start.
- *
- * Deliberately derived from the event streams rather than from a ticking clock:
- * every timestamp in `MeetingState` is already relative to recording start, so
- * the newest moment across speech, presence and chat IS the elapsed time. A
- * `setInterval` would re-render the whole page every second to animate a number
- * nobody is watching, and would drift away from the axis it sits above the
- * moment the stream stalls — showing 12:00 elapsed on a feed that died at 4:10.
- */
-function elapsedSeconds(state: MeetingState): number {
-  let latest = 0;
-
-  for (const utterance of state.utterances) {
-    latest = later(latest, utterance.start);
-    latest = later(latest, utterance.end);
-  }
-  for (const activity of state.participants) {
-    for (const event of activity.events) latest = later(latest, event.relativeTs);
-  }
-  for (const message of state.chat) latest = later(latest, message.relativeTs);
-
-  return latest;
 }
 
 /** One compact stat: a quiet label over a mono value. */
@@ -261,6 +233,13 @@ function MeetingVitals({
             value={String(flagCount)}
           />
         </dl>
+
+        {/* The end of the funnel the keyword panel starts, and it belongs at
+            the end of this row for the same reason the row exists: always on
+            screen, identical live and post-call. It is handed the SAME keyword
+            array the stats above were computed from, so a report can never be
+            categorised differently from the page it came from. */}
+        <ExportMenu state={state} keywords={keywords} />
       </div>
 
       {/* Row 2 — the stepper, and the banners it lifts out ("let the bot in",

@@ -13,6 +13,12 @@ Flags / People / Chat, each with a count — is where a single stream can be
 interrogated in isolation. When the call ends the same page flips to post-call
 mode with the recording, the full downloaded transcript, and per-speaker stats.
 
+The vitals strip also carries an **Export** menu, so a participant walks out
+with the meeting rather than losing it when the process restarts: a Markdown
+report to read, or JSON to feed something else. Both come off one pure builder
+(`buildMeetingReport`) that runs entirely in the browser — no extra route, no
+extra dependency — and is available live, post-call, and on replay sessions.
+
 The timeline is the only scrolling region: the page itself does not scroll at
 typical laptop sizes (verified at 1440×900, 1280×800 and 1280×560).
 
@@ -245,6 +251,7 @@ Nothing below is built — these are the seams, with the file you would open.
 | Extension | Seam | File |
 |---|---|---|
 | **Swap the keyword matcher for an LLM** | Every utterance passes through one pure fold. Add the model call at the reducer (server-side, per event) or at the browser fold, and/or run it once over the post-call transcript. `matchKeywords` has exactly two call sites. | `src/lib/meeting/reducer.ts`, `src/lib/meeting/use-meeting.ts`, `src/lib/insights/keywords.ts`, `src/app/api/bots/[botId]/transcript/route.ts` |
+| **Pipe a meeting into your own system** | `buildMeetingReport(state, keywords)` folds the whole meeting — speaker stats, keyword hits, chat, timestamped transcript — into one plain JSON-safe object. It is pure: no I/O, no DOM, no clock, no model, so the same call that backs the in-app download runs unchanged in a queue worker, a webhook handler, or as the prompt-assembly step in front of your own LLM. Markdown is one formatter layered on it (`renderReportMarkdown`); add your own the same way. | `src/lib/meeting/report.ts`, `src/lib/meeting/report-markdown.ts` |
 | **Post-call summary / action items** | The full transcript is already proxied server-side as JSON, and per-speaker stats are already computed. Feed either to a model and render another section. | `src/app/api/bots/[botId]/transcript/route.ts`, `src/components/PostCallPanel.tsx` |
 | **Other meeting platforms (Zoom, Teams, Webex)** | Recall takes the platform from the meeting URL — nothing else in the app is Meet-specific. Widen the URL validation and the placeholder text. | `src/app/actions.ts` (`meetingUrlSchema`), `src/components/JoinForm.tsx` |
 | **Different / async transcription** | `TRANSCRIPT_PROVIDER` is a single exported constant, and the create-bot body assertion references the constant rather than a literal, so a swap does not ripple through the request tests — only the two tests that deliberately pin the live-verified wire shape need updating. Async (post-call) transcription instead of streaming drops the `realtime_endpoints` block and reads the transcript from `media_shortcuts` when the bot reaches `done`. | `src/lib/recall/client.ts` |
@@ -275,7 +282,7 @@ envelope fixtures for each subscribed event type live in `fixtures/raw/`.
 ## Testing
 
 ```bash
-npm test        # 308 tests across 31 files, Vitest
+npm test        # 389 tests across 35 files, Vitest
 npm run build   # clean
 npm run lint    # clean
 ```
@@ -290,7 +297,11 @@ modules are covered on the same terms: the shared-axis timeline's ordering and
 keyword highlighting, the tabbed rail's counts, ARIA tab wiring and
 arrow/Home/End keyboard navigation, the phase derivation (including an
 unrecognized newest status code), the two time formatters, and the speaker
-colour assignment.
+colour assignment. The export path is covered end to end: the pure report
+builder (stats, grouping, partial exclusion, empty meeting), the Markdown
+renderer — including that transcript text containing `**`, backticks, pipes,
+brackets and raw HTML cannot corrupt the document — and the menu itself (both
+formats, filenames, object-URL revocation, keyboard dismissal, error path).
 
 **Verify the auth boundary by hand:**
 
@@ -415,7 +426,9 @@ Deliberate scope choices for a demo, stated plainly.
 src/lib/recall/     Recall client + event schemas/normalizer
 src/lib/meeting/    reducer, in-memory store, session log, useMeeting hook, types,
                     phase.ts (statuses → phase pill), format.ts (timestamp vs
-                    duration formatting, speaker names), speaker-color.ts
+                    duration formatting, speaker names), metrics.ts (elapsed +
+                    talk shares), report.ts / report-markdown.ts (export),
+                    speaker-color.ts
 src/lib/insights/   keyword matcher
 src/lib/replay/     JSONL replay engine
 src/app/api/        webhook ingest, bot routes, SSE, transcript proxy, replay

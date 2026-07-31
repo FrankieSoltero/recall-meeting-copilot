@@ -250,4 +250,78 @@ describe("bot page", () => {
     expect(screen.getAllByTestId("keyword-hit")).toHaveLength(1);
     expect(screen.getByTestId("meeting-flag-count").textContent).toContain("1");
   });
+
+  describe("export", () => {
+    it("sits in the always-visible vitals strip", async () => {
+      const vitals = await renderPage(meeting());
+
+      expect(within(vitals).getByTestId("export-button")).toBeTruthy();
+    });
+
+    it("survives the swap to the post-call reading", async () => {
+      // Ending the call replaces the primary column with `PostCallPanel`. The
+      // vitals strip — and the export with it — must outlive that swap, or the
+      // report becomes unreachable exactly when it is most wanted.
+      const vitals = await renderPage(
+        meeting({
+          ended: true,
+          statuses: [
+            { code: "done", subCode: null, updatedAt: "2026-07-30T10:00:00.000Z" },
+          ],
+        }),
+      );
+
+      expect(within(vitals).getByTestId("export-button")).toBeTruthy();
+    });
+
+    it("exports with the keyword list the user just edited", async () => {
+      const createObjectURL = vi.fn<(blob: Blob) => string>(() => "blob:mock");
+      vi.stubGlobal("URL", {
+        ...URL,
+        createObjectURL,
+        revokeObjectURL: vi.fn(),
+      });
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        () => {},
+      );
+
+      try {
+        await renderPage(
+          meeting({
+            utterances: [
+              {
+                id: "1-0",
+                participant: speaker(1, "Ada"),
+                text: "we ship on tuesday",
+                start: 0,
+                end: 3,
+              },
+            ],
+          }),
+        );
+
+        fireEvent.change(screen.getByTestId("keyword-input"), {
+          target: { value: "tuesday" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+        fireEvent.click(screen.getByTestId("export-button"));
+        fireEvent.click(screen.getByTestId("export-json"));
+
+        const report = JSON.parse(
+          await createObjectURL.mock.calls[0][0].text(),
+        );
+
+        // The page owns the keyword list and hands the SAME array to the flags
+        // panel, the timeline and the export — so a term added a second ago is
+        // already categorising the downloaded report.
+        expect(report.keywords).toContain("tuesday");
+        expect(report.keywordGroups[0].keyword).toBe("tuesday");
+        expect(report.transcript[0].keywords).toEqual(["tuesday"]);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      }
+    });
+  });
 });

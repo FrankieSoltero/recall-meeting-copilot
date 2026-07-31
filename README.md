@@ -11,10 +11,10 @@ It is deliberately **LLM-free**: there is no model call anywhere in the repo.
 The insight layer is a pure keyword matcher that marks where you would graft
 your own AI on, which keeps the Recall API the only interesting thing in it.
 
-![Live meeting dashboard driven by the bundled synthetic fixture: a vitals strip with a RECORDING phase pill and stacked talk-time share bar, a status stepper, and a shared time axis carrying joins, speech, keyword-flagged utterances and chat beside a tabbed Flags / People / Chat rail](docs/images/live-view.png)
+![Live meeting dashboard driven by the bundled synthetic fixture: a vitals strip carrying a RECORDING phase pill, a stacked talk-time share bar, elapsed / utterances / flags counts and an Export menu, with the bot-status stepper folded in below it, and a shared time axis carrying joins, speech and keyword-flagged utterances beside a tabbed Flags / People / Chat rail](docs/images/live-view.png)
 
-*Driven by the bundled synthetic fixture — fictional speakers, not a real
-meeting.*
+*Mid-call, driven by the bundled synthetic fixture — fictional speakers, not a
+real meeting.*
 
 ## Try it without a Recall account
 

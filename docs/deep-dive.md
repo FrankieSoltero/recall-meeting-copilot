@@ -135,12 +135,13 @@ Live and post-call are two different readings of the same session, so they get
 two different primary columns — the axis while it is happening, the record once
 it is over — while the vitals strip and the tabbed rail stay put across both:
 
-![Post-call view of the synthetic session: an ENDED phase pill, the completed status stepper, per-speaker stats and the full transcript in place of the live axis, with the same tabbed Flags / People / Chat rail alongside](images/post-call-view.png)
+![Post-call view of the synthetic session: an ENDED phase pill, the completed status stepper through call_ended and done, per-speaker stats and the full transcript in place of the live axis, with the same vitals strip and tabbed Flags / People / Chat rail alongside](images/post-call-view.png)
 
-*Post-call view of the same `fixtures/demo-session.jsonl` data. The media slot
-here is still processing; on the replay path proper (`replay-1`, `replay-2`, …)
-it instead reads "replay session — no media", because replay ids carry no Recall
-media.*
+*Post-call view of the same `fixtures/demo-session.jsonl` data, played through
+the replay path. Where a real bot would show its recording, a replay session
+says so explicitly — replay ids carry no Recall media. Note that the vitals
+strip, the rail and the Export menu are unchanged from the live view; only the
+primary column swapped.*
 
 Four small modules exist to keep that honest:
 

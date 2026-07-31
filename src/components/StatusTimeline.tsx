@@ -5,6 +5,12 @@
  * not deliver them chronologically — see `reducer.withStatusEntry`) laid out as
  * ONE horizontal row, plus the banners for the states an operator has to act on.
  *
+ * NOT a card of its own. It is the second row of the vitals panel on the bot
+ * page — hairline on top, no border, background or radius — because a full-width
+ * panel spent on four dots is height a page whose whole premise is "everything
+ * visible without scrolling" cannot afford. Anything else that mounts it owes it
+ * the same horizontal padding its host row provides.
+ *
  * Recall's status codes are operator-hostile on their own (`in_waiting_room`
  * reads as informational when it actually means "your bot is stuck outside"), so
  * every code is paired with a plain-language hint from `STATUS_HINTS` and the
@@ -295,7 +301,7 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
   return (
     <section
       aria-label="Bot status"
-      className="flex flex-col gap-2 rounded-[7px] border border-edge bg-panel px-4 py-3"
+      className="flex flex-col gap-2 border-t border-edge px-4 py-2.5"
     >
       {banners.map((entry) => (
         <StatusBanner key={`${entry.code}-${entry.updatedAt}`} entry={entry} />
@@ -310,6 +316,16 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
         // a long status history genuinely overflows. The page itself must never
         // gain a horizontal scrollbar, which is what a bare `flex` row of
         // unbreakable mono codes would eventually cause.
+        //
+        // Its width is the whole vitals panel, so the row is ELASTIC: every step
+        // after the first grows (`grow`), and inside it the connector rule —
+        // `flex-1`, the only thing in the step that can stretch — swallows the
+        // share. Four statuses therefore span the panel instead of huddling on
+        // the left with half the row empty. The two floors are what keep that
+        // honest once nine statuses no longer fit: the steps never shrink
+        // (`shrink-0`) and the rule bottoms out at `min-w-4` rather than
+        // collapsing to a hairline, so the strip overflows into its own
+        // scrollbar instead of quietly squashing itself illegible.
         <ol
           data-testid="status-stepper"
           className="flex items-start gap-2 overflow-x-auto pb-0.5"
@@ -331,12 +347,17 @@ export function StatusTimeline({ statuses }: StatusTimelineProps) {
                 // The current step prints its hint, so a duplicate tooltip
                 // would just repeat what is already on screen.
                 title={step.state === "current" ? undefined : hint}
-                className="flex shrink-0 items-start gap-2"
+                className={`flex shrink-0 items-start gap-2 ${
+                  // The first step opens the row and carries no rule, so it has
+                  // nothing to grow with — growing it would only pad its right.
+                  index === 0 ? "" : "grow"
+                }`}
               >
                 {index === 0 ? null : (
                   <span
                     aria-hidden="true"
-                    className="mt-[7px] h-px w-5 shrink-0 bg-grid"
+                    data-testid="status-connector"
+                    className="mt-[7px] h-px min-w-4 flex-1 bg-grid"
                   />
                 )}
 

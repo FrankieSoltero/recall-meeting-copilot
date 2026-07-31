@@ -27,9 +27,12 @@
  * timeline meanwhile is the one thing that grows for the length of the meeting,
  * and it sat in a fixed column.
  *
- * So the bounded signals are hoisted into two full-width strips that are always
- * visible — vitals (identity, phase, talk-time share, counts) and the status
- * stepper — and the only scrolling region left is the timeline's own body.
+ * So the bounded signals are hoisted into ONE full-width strip that is always
+ * visible — `MeetingVitals`: identity, phase, talk-time share and counts on its
+ * first row, the status stepper on its second — and the only scrolling region
+ * left is the timeline's own body. The stepper had a full-width card of its own
+ * for a while; two cards asking the same question ("how is this session doing
+ * right now?") is a row of chrome charged to the one region that grows.
  *
  * The rail then went the same way: flags, participants and chat stacked three
  * panels deep, which is taller than a laptop viewport, so the page grew a
@@ -178,8 +181,15 @@ function Stat({
 }
 
 /**
- * The always-visible strip: who this is, what it is doing, who is talking, and
- * three numbers. Bounded by construction, so it never needs a scrollbar.
+ * The always-visible strip: who this is, what it is doing, who is talking, three
+ * numbers — and, on a second row below a hairline, the bot's status stepper.
+ * Bounded by construction, so it never needs a scrollbar.
+ *
+ * The stepper used to be a full-width panel of its own directly below this one.
+ * Both rows answer "how is this session doing right now?", and a whole card of
+ * chrome and padding spent on four dots was height taken from the timeline —
+ * the one region on the page that genuinely grows. Folded in, it costs a
+ * hairline and reads as the same thought continued.
  */
 function MeetingVitals({
   botId,
@@ -204,49 +214,60 @@ function MeetingVitals({
     <section
       data-testid="meeting-vitals"
       aria-label="Meeting vitals"
-      className="flex flex-col gap-4 rounded-[7px] border border-edge bg-panel px-4 py-3 lg:flex-row lg:items-center lg:gap-6"
+      className="flex flex-col rounded-[7px] border border-edge bg-panel"
     >
-      <div className="flex min-w-0 flex-col gap-1 lg:w-52 lg:shrink-0">
-        <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-ink">
-          Meeting
-          {/* Bot ids are long and unbreakable; truncating keeps the header on
-              one line instead of letting the page scroll sideways. */}
-          <span className="truncate font-mono text-[11px] font-normal text-ink-2">
-            {botId}
-          </span>
-        </h1>
+      {/* Row 1 — identity, phase, talk-time share, counts. The padding lives
+          here rather than on the card so row 2's hairline can run the full
+          width of the panel instead of stopping short of both edges. */}
+      <div className="flex flex-col gap-4 px-4 py-3 lg:flex-row lg:items-center lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-1 lg:w-52 lg:shrink-0">
+          <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-ink">
+            Meeting
+            {/* Bot ids are long and unbreakable; truncating keeps the header on
+                one line instead of letting the page scroll sideways. */}
+            <span className="truncate font-mono text-[11px] font-normal text-ink-2">
+              {botId}
+            </span>
+          </h1>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <PhasePill statuses={state.statuses} />
-          <ConnectionIndicator connected={connected} />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <PhasePill statuses={state.statuses} />
+            <ConnectionIndicator connected={connected} />
+          </div>
         </div>
+
+        <div className="min-w-0 flex-1">
+          <TalkTimeMeter
+            talkTimeSeconds={state.talkTimeSeconds}
+            participants={state.participants}
+            utterances={state.utterances}
+          />
+        </div>
+
+        <dl className="flex shrink-0 gap-5">
+          <Stat
+            testId="meeting-elapsed"
+            label="elapsed"
+            value={formatDuration(elapsedSeconds(state))}
+          />
+          <Stat
+            testId="meeting-utterance-count"
+            label="utterances"
+            value={String(state.utterances.length)}
+          />
+          <Stat
+            testId="meeting-flag-count"
+            label="flags"
+            value={String(flagCount)}
+          />
+        </dl>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <TalkTimeMeter
-          talkTimeSeconds={state.talkTimeSeconds}
-          participants={state.participants}
-          utterances={state.utterances}
-        />
-      </div>
-
-      <dl className="flex shrink-0 gap-5">
-        <Stat
-          testId="meeting-elapsed"
-          label="elapsed"
-          value={formatDuration(elapsedSeconds(state))}
-        />
-        <Stat
-          testId="meeting-utterance-count"
-          label="utterances"
-          value={String(state.utterances.length)}
-        />
-        <Stat
-          testId="meeting-flag-count"
-          label="flags"
-          value={String(flagCount)}
-        />
-      </dl>
+      {/* Row 2 — the stepper, and the banners it lifts out ("let the bot in",
+          "the host denied recording"). Calls to action are worthless once
+          scrolled past, and here they sit inside the one strip that is always
+          on screen. It brings its own hairline and padding. */}
+      <StatusTimeline statuses={state.statuses} />
     </section>
   );
 }
@@ -283,13 +304,6 @@ export default function Page({
         connected={connected}
         keywords={keywords}
       />
-
-      {/*
-        Full width and directly under the vitals: the stepper's banners are calls
-        to action ("let the bot in", "the host denied recording") that are
-        worthless once scrolled past, and one row is all the height they need.
-      */}
-      <StatusTimeline statuses={state.statuses} />
 
       {/*
         The last row, and the elastic one: `flex-1` hands it every pixel the two
